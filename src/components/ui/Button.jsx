@@ -1,12 +1,9 @@
 "use client";
 
 const VARIANT_CLASSES = {
-  primary:
-    "bg-terracotta text-paper hover:bg-terracotta-hover border border-transparent",
-  secondary:
-    "bg-paper text-ink border border-stone hover:bg-ink/5",
-  ghost:
-    "bg-transparent text-deep-terracotta border border-transparent hover:bg-ink/5",
+  primary: "t4l-btn-primary",
+  secondary: "t4l-btn-secondary",
+  ghost: "t4l-btn-ghost",
 };
 
 const SIZE_CLASSES = {
@@ -16,8 +13,8 @@ const SIZE_CLASSES = {
 };
 
 /**
- * Accessible button that darkens on hover, scales to 98% on press,
- * and preserves its exact width while loading.
+ * Accessible button with 180ms ease-out hover/shadow polish (hover-capable devices only),
+ * scale(0.98) press feedback, and exact width preservation while loading.
  */
 export default function Button({
   children,
@@ -38,10 +35,8 @@ export default function Button({
       type={type}
       disabled={isDisabled}
       aria-busy={loading || undefined}
-      className={`relative inline-flex items-center justify-center rounded-control font-sans font-medium leading-none transition-[background-color,transform,opacity] duration-150 select-none ${
-        isDisabled
-          ? "cursor-not-allowed opacity-60"
-          : "cursor-pointer active:scale-[0.98]"
+      className={`t4l-btn relative inline-flex items-center justify-center rounded-control font-sans font-medium leading-none select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta ${
+        isDisabled ? "cursor-not-allowed opacity-60" : "cursor-pointer"
       } ${variantClass} ${sizeClass} ${className}`}
       {...props}
     >

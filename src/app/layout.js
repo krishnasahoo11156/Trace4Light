@@ -22,13 +22,20 @@ export const metadata = {
   },
 };
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#F7F2E8",
+};
+
 export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
       className={`${newsreader.variable} ${instrumentSans.variable}`}
     >
-      <body className="min-h-screen bg-cream font-sans text-ink antialiased selection:bg-terracotta/15 selection:text-ink">
+      <body className="min-h-dvh bg-cream font-sans text-ink antialiased selection:bg-terracotta/15 selection:text-ink">
         {children}
       </body>
     </html>

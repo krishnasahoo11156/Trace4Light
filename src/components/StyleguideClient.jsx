@@ -38,7 +38,7 @@ export default function StyleguideClient() {
       {/* Buttons */}
       <Panel
         title="Buttons"
-        subtitle="Hover darkens, active press scales to 98%, and loading keeps the button's exact width."
+        subtitle="180ms ease-out hover polish on hover-capable devices, scale 0.98 press, and width-preserving loading."
       >
         <div className="flex flex-col gap-[24px]">
           <div className="flex flex-wrap items-center gap-[12px]">
@@ -53,12 +53,13 @@ export default function StyleguideClient() {
           <hr className="border-sand" />
 
           <div className="flex flex-wrap items-center justify-between gap-[16px]">
-            <div className="flex flex-col gap-[4px]">
+            <div className="flex min-w-0 flex-col gap-[4px]">
               <p className="text-[16px] font-medium text-ink">
                 Width-preserving loading state
               </p>
               <p className="text-[14px] text-stone">
-                Click to simulate a 1.5s save without shifting nearby layout.
+                Click to simulate a 1.5s save without shifting nearby layout or
+                triggering hover lift while loading.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-[12px]">
@@ -84,7 +85,7 @@ export default function StyleguideClient() {
       {/* Inputs */}
       <Panel
         title="Inputs"
-        subtitle="Stone (#6E665A) input borders, 8px control radius, 44px touch target, and accessible error states."
+        subtitle="Stone (#6E665A) borders, single clean focus ring (error border stays visible when focused), 16px text, and spellcheck/autocapitalize off for domains & keys."
       >
         <div className="grid grid-cols-1 gap-[24px] md:grid-cols-2">
           <Input
@@ -92,6 +93,9 @@ export default function StyleguideClient() {
             placeholder="my-app.vercel.app"
             value={siteDomain}
             onChange={(event) => setSiteDomain(event.target.value)}
+            spellCheck={false}
+            autoCapitalize="none"
+            autoCorrect="off"
             hint="Used to verify incoming events from public/t4l.js."
           />
 
@@ -100,18 +104,21 @@ export default function StyleguideClient() {
             placeholder="app.example.com"
             value={validatedInput}
             onChange={(event) => setValidatedInput(event.target.value)}
+            spellCheck={false}
+            autoCapitalize="none"
+            autoCorrect="off"
             error={domainError}
-            hint={
-              domainError
-                ? undefined
-                : "Valid domain format."
-            }
+            hint={domainError ? undefined : "Valid domain format."}
           />
 
           <Input
             label="Read-only project key"
             value="t4l_sample_key_preview"
+            readOnly
             disabled
+            spellCheck={false}
+            autoCapitalize="none"
+            autoCorrect="off"
             hint="Disabled fields preserve contrast and spacing."
           />
         </div>
@@ -143,22 +150,22 @@ export default function StyleguideClient() {
           </div>
         }
       >
-        <div className="flex flex-col gap-[16px]">
+        <div className="@container flex flex-col gap-[16px]">
           <p className="text-[14px] text-stone">
             Sample visitor trail — dot diameter reflects active time spent on
-            each visible page.
+            each visible page. Stacks vertically when container space is tight.
           </p>
 
           <ol
             aria-label="Sample visitor page trail"
-            className="flex flex-col gap-[16px] sm:flex-row sm:items-center sm:gap-[8px]"
+            className="flex flex-col gap-[16px] @[540px]:flex-row @[540px]:items-center @[540px]:gap-[8px]"
           >
             {SAMPLE_TRAIL_STOPS.map((stop, index) => (
               <li
                 key={stop.path}
-                className="flex flex-1 items-center gap-[12px] sm:flex-col sm:items-start sm:gap-[8px]"
+                className="flex min-w-0 flex-1 items-center gap-[12px] @[540px]:flex-col @[540px]:items-start @[540px]:gap-[8px]"
               >
-                <div className="flex items-center sm:w-full">
+                <div className="flex items-center @[540px]:w-full">
                   <span
                     className="inline-block shrink-0 rounded-full bg-terracotta"
                     style={{
@@ -169,13 +176,13 @@ export default function StyleguideClient() {
                   />
                   {index < SAMPLE_TRAIL_STOPS.length - 1 ? (
                     <span
-                      className="hidden h-[2px] flex-1 bg-sand sm:mx-[8px] sm:block"
+                      className="hidden h-[2px] flex-1 bg-sand @[540px]:mx-[8px] @[540px]:block"
                       aria-hidden="true"
                     />
                   ) : null}
                 </div>
-                <div className="flex flex-col">
-                  <span className="text-[14px] font-medium text-ink">
+                <div className="flex min-w-0 flex-col">
+                  <span className="truncate text-[14px] font-medium text-ink">
                     {stop.path}
                   </span>
                   <span className="text-[14px] text-stone">
@@ -191,12 +198,16 @@ export default function StyleguideClient() {
       {/* Side Drawer trigger */}
       <Panel
         title="Side drawer"
-        subtitle="Floating panel with shadow, 200ms transition, Esc-to-close, and focus return."
+        subtitle="280ms open / 200ms close on transform & opacity, 100dvh full-width on phones, scroll lock, and focus containment."
       >
         <div className="flex flex-wrap items-center justify-between gap-[16px]">
           <p className="max-w-[52ch] text-[16px] text-stone">
             Opens from the right edge to inspect a single visitor&apos;s trail.
-            Press <kbd className="rounded-[4px] border border-stone/50 px-[6px] py-[2px] text-[14px] text-ink">Esc</kbd> or click the backdrop to dismiss and return focus to the button.
+            Press{" "}
+            <kbd className="rounded-[4px] border border-stone/50 px-[6px] py-[2px] text-[14px] text-ink">
+              Esc
+            </kbd>{" "}
+            or click the backdrop to dismiss and restore scroll and focus.
           </p>
           <Button variant="primary" onClick={() => setDrawerOpen(true)}>
             Open side drawer
@@ -211,7 +222,7 @@ export default function StyleguideClient() {
         description="Sample data — anonymous visitor #a9f3c2"
       >
         <div className="flex flex-col gap-[24px]">
-          <div className="flex items-center justify-between rounded-control bg-cream px-[12px] py-[10px]">
+          <div className="flex flex-wrap items-center justify-between gap-[8px] rounded-control bg-cream px-[12px] py-[10px]">
             <span className="inline-flex items-center gap-[8px] text-[14px] font-medium text-sage">
               <span
                 className="h-[8px] w-[8px] rounded-full bg-sage"
@@ -222,16 +233,16 @@ export default function StyleguideClient() {
             <span className="text-[14px] text-stone">Ends after 30m idle</span>
           </div>
 
-          <div className="flex flex-col gap-[16px]">
+          <div className="flex flex-col gap-[12px]">
             <h3 className="font-heading text-[20px] font-normal text-ink">
               Page sequence
             </h3>
 
-            <ol className="flex flex-col gap-[16px]">
+            <ol className="flex flex-col gap-[4px]">
               {SAMPLE_TRAIL_STOPS.map((stop, index) => (
                 <li
                   key={stop.path}
-                  className="flex items-start gap-[12px] border-b border-sand pb-[12px] last:border-b-0 last:pb-0"
+                  className="t4l-hover-tint -mx-[10px] flex items-start gap-[12px] rounded-control border-b border-sand px-[10px] py-[12px] last:border-b-0"
                 >
                   <div className="flex w-[24px] shrink-0 justify-center pt-[4px]">
                     <span
@@ -243,12 +254,12 @@ export default function StyleguideClient() {
                       aria-hidden="true"
                     />
                   </div>
-                  <div className="flex flex-1 flex-col gap-[2px]">
-                    <div className="flex items-baseline justify-between gap-[8px]">
-                      <span className="text-[16px] font-medium text-ink">
+                  <div className="flex min-w-0 flex-1 flex-col gap-[2px]">
+                    <div className="flex flex-wrap items-baseline justify-between gap-[8px]">
+                      <span className="break-words text-[16px] font-medium text-ink">
                         {index + 1}. {stop.path}
                       </span>
-                      <span className="text-[14px] text-stone">
+                      <span className="shrink-0 text-[14px] text-stone">
                         {stop.duration}
                       </span>
                     </div>

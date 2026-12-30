@@ -1,8 +1,8 @@
 import { useId } from "react";
 
 /**
- * Form input with Stone (#6E665A) border, 8px radius, 44px touch target,
- * and accessible hint/error descriptions.
+ * Form input with Stone (#6E665A) border, 8px radius, single clean focus ring,
+ * 16px+ text to prevent mobile zoom, and persistent error border when focused.
  */
 export default function Input({
   label,
@@ -20,7 +20,7 @@ export default function Input({
   const describedBy = [errorId, hintId].filter(Boolean).join(" ") || undefined;
 
   return (
-    <div className={`flex flex-col gap-[8px] ${className}`}>
+    <div className={`flex min-w-0 flex-col gap-[8px] ${className}`}>
       {label ? (
         <label
           htmlFor={inputId}
@@ -34,14 +34,16 @@ export default function Input({
         id={inputId}
         aria-invalid={error ? "true" : undefined}
         aria-describedby={describedBy}
-        className={`min-h-[44px] w-full rounded-control border bg-paper px-[12px] py-[10px] font-sans text-[16px] leading-[1.4] text-ink placeholder:text-stone/75 transition-colors duration-150 focus:outline-2 focus:outline-offset-2 focus:outline-deep-terracotta disabled:cursor-not-allowed disabled:opacity-60 ${
-          error ? "border-deep-terracotta" : "border-stone"
-        } ${inputClassName}`}
+        className={`t4l-input min-h-[44px] w-full rounded-control bg-paper px-[12px] py-[10px] font-sans text-[16px] leading-[1.4] text-ink placeholder:text-stone/75 disabled:cursor-not-allowed disabled:opacity-60 ${inputClassName}`}
         {...props}
       />
 
       {error ? (
-        <p id={errorId} role="alert" className="text-[14px] leading-[1.4] text-deep-terracotta">
+        <p
+          id={errorId}
+          role="alert"
+          className="text-[14px] leading-[1.4] text-deep-terracotta"
+        >
           {error}
         </p>
       ) : null}

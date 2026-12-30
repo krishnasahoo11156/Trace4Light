@@ -12,7 +12,7 @@
   --color-ink: #26221C;
   --color-stone: #6E665A;
   --color-terracotta: #B4532F;
-  --color-terracotta-hover: #9B4323;
+  --color-terracotta-hover: #9F4625;
   --color-deep-terracotta: #A84C2A;
   --color-sage: #4F6B4A;
 
@@ -32,7 +32,7 @@
   --t4l-ink: #26221C;
   --t4l-stone: #6E665A;
   --t4l-terracotta: #B4532F;
-  --t4l-terracotta-hover: #9B4323;
+  --t4l-terracotta-hover: #9F4625;
   --t4l-deep-terracotta: #A84C2A;
   --t4l-sage: #4F6B4A;
 
@@ -86,14 +86,122 @@
     text-underline-offset: 3px;
   }
 
+  button:focus-visible,
+  a:focus-visible {
+    outline: 2px solid var(--t4l-deep-terracotta);
+    outline-offset: 2px;
+  }
+}
+
+/* Fluid page shell respecting safe-area insets */
+.t4l-page-shell {
+  padding-top: max(clamp(24px, 4vw, 48px), env(safe-area-inset-top));
+  padding-bottom: max(clamp(32px, 5vw, 48px), env(safe-area-inset-bottom));
+  padding-left: max(clamp(16px, 4vw, 32px), env(safe-area-inset-left));
+  padding-right: max(clamp(16px, 4vw, 32px), env(safe-area-inset-right));
+}
+
+/* Buttons: 180ms ease-out transitions, hover gated to hover-capable devices */
+.t4l-btn {
+  transition-property: background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+.t4l-btn-primary {
+  background-color: var(--t4l-terracotta);
+  color: var(--t4l-paper);
+  border: 1px solid transparent;
+}
+
+.t4l-btn-secondary {
+  background-color: var(--t4l-paper);
+  color: var(--t4l-ink);
+  border: 1px solid var(--t4l-stone);
+}
+
+.t4l-btn-ghost {
+  background-color: transparent;
+  color: var(--t4l-deep-terracotta);
+  border: 1px solid transparent;
+}
+
+@media (hover: hover) {
   a:hover {
     color: var(--t4l-terracotta-hover);
   }
 
-  :focus-visible {
-    outline: 2px solid var(--t4l-deep-terracotta);
-    outline-offset: 2px;
+  .t4l-btn-primary:not(:disabled):not([aria-disabled="true"]):hover {
+    background-color: var(--t4l-terracotta-hover);
+    color: var(--t4l-paper);
+    transform: translateY(-1px);
+    box-shadow: 0 3px 10px -2px rgba(38, 34, 28, 0.2);
   }
+
+  .t4l-btn-secondary:not(:disabled):not([aria-disabled="true"]):hover {
+    background-color: #F4EDE0;
+    border-color: var(--t4l-ink);
+  }
+
+  .t4l-btn-ghost:not(:disabled):not([aria-disabled="true"]):hover {
+    background-color: rgba(38, 34, 28, 0.055);
+  }
+
+  .t4l-hover-tint:not(:disabled):hover {
+    background-color: rgba(38, 34, 28, 0.05);
+  }
+}
+
+.t4l-btn:not(:disabled):not([aria-disabled="true"]):active {
+  transform: scale(0.98);
+  box-shadow: none;
+}
+
+.t4l-hover-tint {
+  transition: background-color 180ms ease-out, color 180ms ease-out;
+}
+
+/* Inputs: single clean focus ring, smooth border transition, error border kept on focus */
+.t4l-input {
+  border: 1px solid var(--t4l-stone);
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.t4l-input:focus {
+  outline: none;
+  border-color: var(--t4l-deep-terracotta);
+  box-shadow: 0 0 0 3px rgba(168, 76, 42, 0.22);
+}
+
+.t4l-input[aria-invalid="true"] {
+  border-color: var(--t4l-deep-terracotta);
+}
+
+.t4l-input[aria-invalid="true"]:focus {
+  outline: none;
+  border-color: var(--t4l-deep-terracotta);
+  box-shadow: 0 0 0 3px rgba(168, 76, 42, 0.3);
+}
+
+/* Side drawer: animate only transform and opacity (280ms open ease, 200ms close) */
+.t4l-drawer-backdrop {
+  transition-property: opacity;
+}
+
+.t4l-drawer-panel {
+  transition-property: transform, opacity;
+}
+
+.t4l-drawer-backdrop[data-state="open"],
+.t4l-drawer-panel[data-state="open"] {
+  transition-duration: 280ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.t4l-drawer-backdrop[data-state="closed"],
+.t4l-drawer-panel[data-state="closed"] {
+  transition-duration: 200ms;
+  transition-timing-function: ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -104,5 +212,10 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .t4l-btn:hover,
+  .t4l-btn:active {
+    transform: none !important;
   }
 }

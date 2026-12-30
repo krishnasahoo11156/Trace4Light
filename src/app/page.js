@@ -4,20 +4,20 @@ import Panel from "@/components/ui/Panel";
 
 export default function HomePage() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[880px] flex-col justify-between px-[16px] py-[32px] sm:px-[32px] sm:py-[48px]">
-      <header className="flex items-center justify-between gap-[16px] border-b border-sand pb-[24px]">
+    <main className="t4l-page-shell mx-auto flex min-h-dvh w-full max-w-[880px] flex-col justify-between">
+      <header className="flex flex-wrap items-center justify-between gap-[16px] border-b border-sand pb-[24px]">
         <Logo href="/" size="md" />
         <Link
           href="/styleguide"
-          className="inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] font-medium text-deep-terracotta no-underline transition-colors duration-150 hover:bg-ink/5"
+          className="t4l-hover-tint inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] font-medium text-deep-terracotta no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
         >
           Styleguide
         </Link>
       </header>
 
-      <div className="my-[48px] flex flex-col gap-[32px]">
+      <div className="my-[clamp(32px,6vw,48px)] flex flex-col gap-[32px]">
         <div className="flex flex-col gap-[16px]">
-          <h1 className="font-heading text-[28px] font-normal leading-[1.15] text-ink sm:text-[44px]">
+          <h1 className="font-heading text-[clamp(28px,5vw,44px)] font-normal leading-[1.15] text-ink">
             Quiet, privacy-first analytics for your Vercel projects.
           </h1>
           <p className="max-w-[60ch] text-[16px] leading-[1.6] text-stone">
@@ -34,7 +34,7 @@ export default function HomePage() {
           <div className="flex flex-wrap items-center gap-[12px]">
             <Link
               href="/styleguide"
-              className="inline-flex min-h-[44px] items-center justify-center rounded-control bg-terracotta px-[16px] py-[10px] text-[16px] font-medium text-paper no-underline transition-[background-color,transform] duration-150 hover:bg-terracotta-hover hover:text-paper active:scale-[0.98]"
+              className="t4l-btn t4l-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-control px-[16px] py-[10px] text-[16px] font-medium no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
             >
               Open /styleguide
             </Link>

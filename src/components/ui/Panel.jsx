@@ -12,11 +12,11 @@ export default function Panel({
 }) {
   return (
     <section
-      className={`rounded-panel bg-paper p-[24px] ${className}`}
+      className={`min-w-0 rounded-panel bg-paper p-[clamp(16px,4vw,24px)] ${className}`}
     >
       {title || subtitle || action ? (
         <header className="flex flex-wrap items-start justify-between gap-[16px] border-b border-sand pb-[16px]">
-          <div className="flex flex-col gap-[4px]">
+          <div className="flex min-w-0 flex-col gap-[4px]">
             {title ? (
               <h2 className="font-heading text-[20px] font-normal leading-[1.25] text-ink">
                 {title}

@@ -32,20 +32,23 @@ const SPACING_TOKENS = [4, 8, 12, 16, 24, 32, 48, 80];
 
 export default function StyleguidePage() {
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-[960px] flex-col gap-[48px] px-[16px] py-[32px] sm:px-[32px] sm:py-[48px]">
+    <main className="t4l-page-shell mx-auto flex min-h-dvh w-full max-w-[960px] flex-col gap-[clamp(32px,5vw,48px)]">
       <header className="flex flex-wrap items-center justify-between gap-[16px] border-b border-sand pb-[24px]">
         <Logo href="/" size="md" />
-        <nav aria-label="Breadcrumb" className="flex items-center gap-[12px] text-[14px]">
-          <Link href="/" className="min-h-[44px] inline-flex items-center px-[8px] rounded-control">
+        <nav aria-label="Breadcrumb" className="flex items-center gap-[8px] text-[14px]">
+          <Link
+            href="/"
+            className="t4l-hover-tint inline-flex min-h-[44px] items-center rounded-control px-[10px] no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+          >
             Home
           </Link>
           <span className="text-stone" aria-hidden="true">/</span>
-          <span className="font-medium text-ink">Styleguide</span>
+          <span className="px-[4px] font-medium text-ink">Styleguide</span>
         </nav>
       </header>
 
       <section className="flex flex-col gap-[12px]">
-        <h1 className="font-heading text-[28px] font-normal leading-[1.15] text-ink sm:text-[44px]">
+        <h1 className="font-heading text-[clamp(28px,5vw,44px)] font-normal leading-[1.15] text-ink">
           Design system &amp; UI components
         </h1>
         <p className="max-w-[64ch] text-[16px] leading-[1.6] text-stone">
@@ -58,13 +61,12 @@ export default function StyleguidePage() {
         </p>
       </section>
 
-      {/* Logo & Palette */}
       <div className="flex flex-col gap-[32px]">
         <Panel
           title="Brand mark & wordmark"
           subtitle="Ink mark from public/brand/trace4light-transparent-ink.svg paired with Newsreader on light backgrounds."
         >
-          <div className="flex flex-wrap items-center gap-[32px]">
+          <div className="flex flex-wrap items-center gap-[24px] sm:gap-[32px]">
             <div className="flex flex-col gap-[8px]">
               <span className="text-[14px] text-stone">Small</span>
               <Logo href="" size="sm" />
@@ -86,12 +88,12 @@ export default function StyleguidePage() {
         >
           <div className="grid grid-cols-1 gap-[16px] sm:grid-cols-2 lg:grid-cols-4">
             {COLOR_TOKENS.map((token) => (
-              <div key={token.name} className="flex items-start gap-[12px]">
+              <div key={token.name} className="flex min-w-0 items-start gap-[12px]">
                 <div
                   className={`h-[44px] w-[44px] shrink-0 rounded-control ${token.swatchClass}`}
                   aria-hidden="true"
                 />
-                <div className="flex flex-col">
+                <div className="flex min-w-0 flex-col">
                   <span className="text-[14px] font-medium text-ink">
                     {token.name}
                   </span>
@@ -112,12 +114,12 @@ export default function StyleguidePage() {
               {TYPE_SCALE.map((item) => (
                 <div
                   key={item.size}
-                  className="flex flex-col gap-[4px] border-b border-sand pb-[16px] last:border-b-0 last:pb-0"
+                  className="flex min-w-0 flex-col gap-[4px] border-b border-sand pb-[16px] last:border-b-0 last:pb-0"
                 >
                   <span className="text-[14px] text-stone">
                     {item.size} · {item.font}
                   </span>
-                  <p className={item.className}>{item.sample}</p>
+                  <p className={`break-words ${item.className}`}>{item.sample}</p>
                 </div>
               ))}
             </div>
@@ -148,7 +150,6 @@ export default function StyleguidePage() {
           </div>
         </Panel>
 
-        {/* Interactive Components */}
         <StyleguideClient />
       </div>
     </main>

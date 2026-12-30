@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 
-const TRANSITION_MS = 200;
+const CLOSE_MS = 200;
 
 const FOCUSABLE_SELECTOR = [
   "a[href]",
@@ -14,8 +14,9 @@ const FOCUSABLE_SELECTOR = [
 ].join(", ");
 
 /**
- * Floating side drawer with 200ms slide/fade animation, Esc-to-close,
- * focus trapping while open, and focus restoration to the trigger on close.
+ * Floating side drawer using 100dvh, full phone width, 280ms open / 200ms close
+ * transform+opacity transitions, scroll lock with position/overflow restoration,
+ * and strict keyboard focus containment.
  */
 export default function SideDrawer({
   open,
@@ -37,6 +38,7 @@ export default function SideDrawer({
     setMounted(true);
   }
 
+  // Coordinate open/close visibility transitions and focus restoration.
   useEffect(() => {
     if (open && mounted) {
       if (
@@ -47,7 +49,7 @@ export default function SideDrawer({
       }
 
       if (closeButtonRef.current) {
-        closeButtonRef.current.focus();
+        closeButtonRef.current.focus({ preventScroll: true });
       }
 
       const frame = requestAnimationFrame(() => {
@@ -57,12 +59,18 @@ export default function SideDrawer({
     }
 
     if (!open && mounted) {
+      const reducedMotion = window.matchMedia(
+        "(prefers-reduced-motion: reduce)"
+      ).matches;
       const frame = requestAnimationFrame(() => {
         setVisible(false);
       });
-      const timer = setTimeout(() => {
-        setMounted(false);
-      }, TRANSITION_MS);
+      const timer = setTimeout(
+        () => {
+          setMounted(false);
+        },
+        reducedMotion ? 0 : CLOSE_MS
+      );
       return () => {
         cancelAnimationFrame(frame);
         clearTimeout(timer);
@@ -70,20 +78,51 @@ export default function SideDrawer({
     }
 
     if (!open && !mounted && previousFocusRef.current) {
-      previousFocusRef.current.focus();
+      previousFocusRef.current.focus({ preventScroll: true });
       previousFocusRef.current = null;
     }
 
     return undefined;
   }, [open, mounted]);
 
+  // Lock background scroll while mounted and restore overflow & scroll position after closing.
+  useEffect(() => {
+    if (!mounted) {
+      return undefined;
+    }
+
+    const htmlEl = document.documentElement;
+    const bodyEl = document.body;
+    const savedScrollX = window.scrollX;
+    const savedScrollY = window.scrollY;
+    const prevHtmlOverflow = htmlEl.style.overflow;
+    const prevBodyOverflow = bodyEl.style.overflow;
+    const prevBodyPaddingRight = bodyEl.style.paddingRight;
+
+    const scrollbarWidth = window.innerWidth - htmlEl.clientWidth;
+    htmlEl.style.overflow = "hidden";
+    bodyEl.style.overflow = "hidden";
+    if (scrollbarWidth > 0) {
+      bodyEl.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
+    return () => {
+      htmlEl.style.overflow = prevHtmlOverflow;
+      bodyEl.style.overflow = prevBodyOverflow;
+      bodyEl.style.paddingRight = prevBodyPaddingRight;
+      window.scrollTo({
+        left: savedScrollX,
+        top: savedScrollY,
+        behavior: "instant",
+      });
+    };
+  }, [mounted]);
+
+  // Handle Esc, Tab/Shift+Tab trapping, and focusin containment while open.
   useEffect(() => {
     if (!open) {
       return undefined;
     }
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
 
     function handleKeyDown(event) {
       if (event.key === "Escape") {
@@ -97,25 +136,47 @@ export default function SideDrawer({
           drawerRef.current.querySelectorAll(FOCUSABLE_SELECTOR)
         );
         if (focusable.length === 0) {
+          event.preventDefault();
+          drawerRef.current.focus();
           return;
         }
         const first = focusable[0];
         const last = focusable[focusable.length - 1];
 
-        if (event.shiftKey && document.activeElement === first) {
-          event.preventDefault();
-          last.focus();
-        } else if (!event.shiftKey && document.activeElement === last) {
+        if (event.shiftKey) {
+          if (
+            document.activeElement === first ||
+            !drawerRef.current.contains(document.activeElement)
+          ) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (
+          document.activeElement === last ||
+          !drawerRef.current.contains(document.activeElement)
+        ) {
           event.preventDefault();
           first.focus();
         }
       }
     }
 
+    function handleFocusIn(event) {
+      if (drawerRef.current && !drawerRef.current.contains(event.target)) {
+        const focusable = drawerRef.current.querySelectorAll(FOCUSABLE_SELECTOR);
+        if (focusable.length > 0) {
+          focusable[0].focus();
+        } else {
+          drawerRef.current.focus();
+        }
+      }
+    }
+
     document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("focusin", handleFocusIn);
     return () => {
-      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("focusin", handleFocusIn);
     };
   }, [open, onClose]);
 
@@ -123,28 +184,38 @@ export default function SideDrawer({
     return null;
   }
 
+  const state = visible ? "open" : "closed";
+
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
         aria-hidden="true"
+        data-state={state}
         onClick={onClose}
-        className={`fixed inset-0 bg-ink/30 transition-opacity duration-200 ${
+        className={`t4l-drawer-backdrop fixed inset-0 bg-ink/30 ${
           visible ? "opacity-100" : "opacity-0"
         }`}
       />
 
       <div
         ref={drawerRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
-        className={`relative z-10 flex h-full w-full max-w-[440px] flex-col bg-paper shadow-[var(--shadow-floating)] transition-transform duration-200 ease-out sm:rounded-l-[14px] ${
-          visible ? "translate-x-0" : "translate-x-full"
+        data-state={state}
+        style={{
+          paddingTop: "env(safe-area-inset-top)",
+          paddingBottom: "env(safe-area-inset-bottom)",
+          paddingRight: "env(safe-area-inset-right)",
+        }}
+        className={`t4l-drawer-panel relative z-10 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-paper shadow-[var(--shadow-floating)] focus:outline-none sm:max-w-[440px] sm:rounded-l-[14px] ${
+          visible ? "translate-x-0 opacity-100" : "translate-x-full opacity-0"
         }`}
       >
-        <div className="flex items-start justify-between gap-[16px] border-b border-sand px-[24px] py-[20px]">
-          <div className="flex flex-col gap-[4px]">
+        <div className="flex shrink-0 items-start justify-between gap-[16px] border-b border-sand px-[20px] py-[16px] sm:px-[24px] sm:py-[20px]">
+          <div className="flex min-w-0 flex-col gap-[4px]">
             {title ? (
               <h2
                 id={titleId}
@@ -168,7 +239,7 @@ export default function SideDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-control text-stone transition-[background-color,transform,color] duration-150 hover:bg-ink/5 hover:text-ink active:scale-[0.98]"
+            className="t4l-hover-tint inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-control text-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta active:scale-[0.98]"
           >
             <svg
               width="20"
@@ -187,7 +258,7 @@ export default function SideDrawer({
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-[24px] py-[24px]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-[20px] py-[20px] sm:px-[24px] sm:py-[24px]">
           {children}
         </div>
       </div>
