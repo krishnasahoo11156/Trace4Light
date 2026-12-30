@@ -14,9 +14,9 @@ const FOCUSABLE_SELECTOR = [
 ].join(", ");
 
 /**
- * Floating side drawer using 100dvh, full phone width, 280ms open / 200ms close
- * transform+opacity transitions, scroll lock with position/overflow restoration,
- * and strict keyboard focus containment.
+ * Floating side drawer that slides horizontally from translateX(100%) to translateX(0)
+ * over 280ms cubic-bezier(0.22, 1, 0.36, 1) and slides out over 200ms before unmounting,
+ * with matching backdrop fade, scroll lock + restoration, and keyboard focus containment.
  */
 export default function SideDrawer({
   open,
@@ -38,8 +38,12 @@ export default function SideDrawer({
     setMounted(true);
   }
 
-  // Coordinate open/close visibility transitions and focus restoration.
+  // Coordinate open/close slide transitions and focus restoration.
   useEffect(() => {
+    const reducedMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches;
+
     if (open && mounted) {
       if (
         !previousFocusRef.current &&
@@ -52,16 +56,27 @@ export default function SideDrawer({
         closeButtonRef.current.focus({ preventScroll: true });
       }
 
-      const frame = requestAnimationFrame(() => {
-        setVisible(true);
+      if (reducedMotion) {
+        const frame = requestAnimationFrame(() => {
+          setVisible(true);
+        });
+        return () => cancelAnimationFrame(frame);
+      }
+
+      // Wait one paint at translateX(100%) before sliding to translateX(0).
+      let frame2 = 0;
+      const frame1 = requestAnimationFrame(() => {
+        frame2 = requestAnimationFrame(() => {
+          setVisible(true);
+        });
       });
-      return () => cancelAnimationFrame(frame);
+      return () => {
+        cancelAnimationFrame(frame1);
+        cancelAnimationFrame(frame2);
+      };
     }
 
     if (!open && mounted) {
-      const reducedMotion = window.matchMedia(
-        "(prefers-reduced-motion: reduce)"
-      ).matches;
       const frame = requestAnimationFrame(() => {
         setVisible(false);
       });
@@ -69,7 +84,7 @@ export default function SideDrawer({
         () => {
           setMounted(false);
         },
-        reducedMotion ? 0 : CLOSE_MS
+        reducedMotion ? 0 : CLOSE_MS + 30
       );
       return () => {
         cancelAnimationFrame(frame);
@@ -184,17 +199,26 @@ export default function SideDrawer({
     return null;
   }
 
-  const state = visible ? "open" : "closed";
+  const phase = open ? "opening" : "closing";
+
+  function handleTransitionEnd(event) {
+    if (
+      !open &&
+      event.target === drawerRef.current &&
+      event.propertyName === "transform"
+    ) {
+      setMounted(false);
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end">
       <div
         aria-hidden="true"
-        data-state={state}
+        data-phase={phase}
+        data-visible={visible ? "true" : "false"}
         onClick={onClose}
-        className={`t4l-drawer-backdrop fixed inset-0 bg-ink/30 ${
-          visible ? "opacity-100" : "opacity-0"
-        }`}
+        className="t4l-drawer-backdrop fixed inset-0 bg-ink/30"
       />
 
       <div
@@ -204,15 +228,15 @@ export default function SideDrawer({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         aria-describedby={description ? descriptionId : undefined}
-        data-state={state}
+        data-phase={phase}
+        data-visible={visible ? "true" : "false"}
+        onTransitionEnd={handleTransitionEnd}
         style={{
           paddingTop: "env(safe-area-inset-top)",
           paddingBottom: "env(safe-area-inset-bottom)",
           paddingRight: "env(safe-area-inset-right)",
         }}
-        className={`t4l-drawer-panel relative z-10 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-paper shadow-[var(--shadow-floating)] focus:outline-none sm:max-w-[440px] sm:rounded-l-[14px] ${
-          visible ? "translate-x-0 opacity-100" : "translate-x-full opacity-0"
-        }`}
+        className="t4l-drawer-panel relative z-10 flex h-[100dvh] max-h-[100dvh] w-full flex-col overflow-hidden bg-paper shadow-[var(--shadow-floating)] focus:outline-none sm:max-w-[440px] sm:rounded-l-[14px]"
       >
         <div className="flex shrink-0 items-start justify-between gap-[16px] border-b border-sand px-[20px] py-[16px] sm:px-[24px] sm:py-[20px]">
           <div className="flex min-w-0 flex-col gap-[4px]">
@@ -239,7 +263,7 @@ export default function SideDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close drawer"
-            className="t4l-hover-tint inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-control text-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta active:scale-[0.98]"
+            className="t4l-hover-tint inline-flex min-h-[44px] min-w-[44px] shrink-0 cursor-pointer items-center justify-center rounded-control text-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
           >
             <svg
               width="20"
