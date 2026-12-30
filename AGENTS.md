@@ -14,6 +14,9 @@ Trace4Light is a multi-user analytics web application where developers sign up a
 2. **Client tracking script**: A framework-independent script (`public/t4l.js`) sends tracking events to `POST /api/collect`.
 3. **Secret protection**: Secret keys (service role keys, signing secrets, admin tokens) must never reach the browser or client bundles.
 4. **Server validation**: Validate and sanitize all incoming data on the server before storing or processing.
+5. **Pre-launch auth requirements**:
+   - `"Forgot password"` (password reset flow) is not built yet and is required before launch.
+   - `"Confirm email"` is turned off in Supabase for development and must be reviewed before launch.
 
 ## Privacy & Analytics Rules
 1. **Visitor identity**: Use a random first-party visitor ID. No browser fingerprinting, and no raw IP address storage.

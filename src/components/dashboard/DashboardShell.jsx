@@ -23,6 +23,18 @@ export default function DashboardShell({ userEmail = "", children }) {
   const menuRef = useRef(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // Force revalidation if a user presses browser Back from /login into bfcache.
+  useEffect(() => {
+    function handlePageShow(event) {
+      if (event.persisted) {
+        window.location.reload();
+      }
+    }
+
+    window.addEventListener("pageshow", handlePageShow);
+    return () => window.removeEventListener("pageshow", handlePageShow);
+  }, []);
+
   useEffect(() => {
     if (!menuOpen) {
       return undefined;
