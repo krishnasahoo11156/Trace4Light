@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Panel from "@/components/ui/Panel";
 import DataStateNotice from "@/components/dashboard/DataStateNotice";
@@ -15,7 +16,8 @@ import { resolveDevPreviewState } from "@/lib/viewState";
 
 /**
  * Overview client view with URL-synced site selector, KPI summary,
- * timeframe traffic chart, recent activity, and dev preview states.
+ * timeframe traffic chart, recent page views linking to visitor drawers,
+ * and dev preview states.
  */
 export default function OverviewClient() {
   const router = useRouter();
@@ -36,6 +38,15 @@ export default function OverviewClient() {
     router.replace(query ? `${pathname}?${query}` : pathname, {
       scroll: false,
     });
+  }
+
+  function buildVisitorHref(visitorId) {
+    const params = new URLSearchParams();
+    if (selectedSiteId !== "all") {
+      params.set("site", selectedSiteId);
+    }
+    params.set("visitor", visitorId);
+    return `/dashboard/visitors?${params.toString()}`;
   }
 
   const overview = getOverviewData(selectedSiteId);
@@ -141,46 +152,38 @@ export default function OverviewClient() {
           {/* Traffic chart */}
           <TrafficChart traffic={overview.traffic} />
 
-          {/* Recent activity */}
+          {/* Recent activity (up to 8 latest page views) */}
           <Panel
             title="Recent activity"
             subtitle={
               overview.selectedSite
-                ? `Latest sample visits on ${overview.selectedSite.domain}`
-                : "Latest sample visits across all connected sites"
+                ? `Latest sample page views on ${overview.selectedSite.name} (${overview.selectedSite.domain})`
+                : "Latest sample page views across all sites"
             }
           >
             {overview.recentActivity.length === 0 ? (
               <p className="text-[16px] text-stone">
-                No sample visits recorded for{" "}
+                No sample page views recorded for{" "}
                 {overview.selectedSite?.name || "this selection"} yet — waiting
                 for the first event.
               </p>
             ) : (
               <ul className="flex flex-col divide-y divide-sand">
-                {overview.recentActivity.map((visit) => {
-                  const firstPage = visit.pages[0]?.path || "/";
-                  const lastPage =
-                    visit.pages[visit.pages.length - 1]?.path || firstPage;
-                  const routeSummary =
-                    firstPage === lastPage
-                      ? firstPage
-                      : `${firstPage} → ${lastPage}`;
-
-                  return (
-                    <li
-                      key={visit.id}
-                      className="flex flex-col gap-[8px] py-[14px] first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                {overview.recentActivity.map((view) => (
+                  <li key={view.id}>
+                    <Link
+                      href={buildVisitorHref(view.visitorId)}
+                      className="t4l-hover-tint -mx-[10px] flex min-h-[44px] flex-col gap-[8px] rounded-control px-[10px] py-[12px] text-ink no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="flex min-w-0 flex-col gap-[4px]">
                         <div className="flex flex-wrap items-center gap-[8px]">
                           <span className="text-[16px] font-medium text-ink">
-                            {visit.visitorId}
+                            {view.path}
                           </span>
                           <span className="text-[14px] text-stone">
-                            {visit.siteDomain}
+                            {view.title}
                           </span>
-                          {visit.isLive ? (
+                          {view.isLive ? (
                             <span className="inline-flex items-center gap-[6px] rounded-control bg-cream px-[8px] py-[2px] text-[14px] font-medium text-sage">
                               <span
                                 className="h-[7px] w-[7px] rounded-full bg-sage"
@@ -191,22 +194,21 @@ export default function OverviewClient() {
                           ) : null}
                         </div>
                         <span className="truncate text-[14px] text-stone">
-                          {routeSummary} · {visit.pages.length}{" "}
-                          {visit.pages.length === 1 ? "page" : "pages"}
+                          {view.visitorId} · {view.siteDomain}
                         </span>
                       </div>
 
                       <div className="flex shrink-0 items-center justify-between gap-[16px] text-[14px] sm:justify-end">
                         <span className="font-medium text-ink">
-                          {formatDuration(visit.activeSeconds)}
+                          {formatDuration(view.activeSeconds)}
                         </span>
                         <span className="text-stone">
-                          {formatRelativeToSampleNow(visit.lastActivityAt)}
+                          {formatRelativeToSampleNow(view.viewedAt)}
                         </span>
                       </div>
-                    </li>
-                  );
-                })}
+                    </Link>
+                  </li>
+                ))}
               </ul>
             )}
           </Panel>

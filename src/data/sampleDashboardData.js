@@ -407,6 +407,32 @@ export function formatRelativeToSampleNow(isoString) {
   return `${diffDays}d ago`;
 }
 
+export function formatUtcDateTime(isoString) {
+  if (!isoString) {
+    return "Unknown";
+  }
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return "Unknown";
+  }
+  const month = date.toLocaleString("en-US", {
+    month: "short",
+    timeZone: "UTC",
+  });
+  const day = date.getUTCDate();
+  const hours = String(date.getUTCHours()).padStart(2, "0");
+  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
+  return `${month} ${day}, ${hours}:${minutes} UTC`;
+}
+
+export function displayOrUnknown(value) {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    return trimmed.length > 0 ? trimmed : "Unknown";
+  }
+  return value ? String(value) : "Unknown";
+}
+
 export function getSiteById(siteId) {
   if (!siteId || siteId === "all") {
     return null;
@@ -419,6 +445,33 @@ export function normalizeSelectedSiteId(rawSiteId) {
     return "all";
   }
   return SITE_BY_ID[rawSiteId] ? rawSiteId : "all";
+}
+
+function getVisitPageViews(visitor, visit, site) {
+  const pages = visit.pages || [];
+  let cursorMs = Date.parse(visit.lastActivityAt);
+  const views = [];
+
+  for (let i = pages.length - 1; i >= 0; i -= 1) {
+    const page = pages[i];
+    const viewedAt = new Date(cursorMs).toISOString();
+    views.unshift({
+      id: `${visit.id}_p${i}`,
+      visitorId: visitor.id,
+      visitId: visit.id,
+      siteId: visitor.siteId,
+      siteName: site ? site.name : "Unknown",
+      siteDomain: site ? site.domain : "Unknown",
+      path: page.path,
+      title: page.title,
+      activeSeconds: page.activeSeconds,
+      viewedAt,
+      isLive: isTimestampLive(viewedAt),
+    });
+    cursorMs -= page.activeSeconds * 1000;
+  }
+
+  return views;
 }
 
 function getAllNormalizedVisits(siteId = "all") {
@@ -445,6 +498,25 @@ function getAllNormalizedVisits(siteId = "all") {
   return rows.sort(
     (a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt)
   );
+}
+
+function getRecentPageViews(siteId = "all", limit = 8) {
+  const normalizedSiteId = normalizeSelectedSiteId(siteId);
+  const pageViews = [];
+
+  for (const visitor of SAMPLE_VISITORS) {
+    if (normalizedSiteId !== "all" && visitor.siteId !== normalizedSiteId) {
+      continue;
+    }
+    const site = SITE_BY_ID[visitor.siteId];
+    for (const visit of visitor.visits) {
+      pageViews.push(...getVisitPageViews(visitor, visit, site));
+    }
+  }
+
+  return pageViews
+    .sort((a, b) => Date.parse(b.viewedAt) - Date.parse(a.viewedAt))
+    .slice(0, limit);
 }
 
 function buildTrafficSeries(visits, range) {
@@ -544,6 +616,111 @@ export function getOverviewData(siteId = "all") {
       "7d": buildTrafficSeries(allVisits, "7d"),
       "30d": buildTrafficSeries(allVisits, "30d"),
     },
-    recentActivity: allVisits.slice(0, 6),
+    recentActivity: getRecentPageViews(selectedSiteId, 8),
   };
+}
+
+function normalizeVisitorRecord(visitor) {
+  const site = SITE_BY_ID[visitor.siteId];
+  const sortedVisits = [...visitor.visits]
+    .sort((a, b) => Date.parse(b.lastActivityAt) - Date.parse(a.lastActivityAt))
+    .map((visit) => ({
+      ...visit,
+      siteName: site ? site.name : "Unknown",
+      siteDomain: site ? site.domain : "Unknown",
+      activeSeconds: getVisitActiveSeconds(visit),
+      isLive: isTimestampLive(visit.lastActivityAt),
+    }));
+
+  const earliestVisit = sortedVisits[sortedVisits.length - 1];
+  const latestVisit = sortedVisits[0];
+  const totalActiveSeconds = sortedVisits.reduce(
+    (sum, visit) => sum + visit.activeSeconds,
+    0
+  );
+
+  return {
+    id: visitor.id,
+    siteId: visitor.siteId,
+    siteName: site ? site.name : "Unknown",
+    siteDomain: site ? site.domain : "Unknown",
+    location: displayOrUnknown(visitor.location),
+    device: displayOrUnknown(visitor.device),
+    browser: displayOrUnknown(visitor.browser),
+    os: displayOrUnknown(visitor.os),
+    referrer: displayOrUnknown(visitor.referrer),
+    firstSeen: earliestVisit ? earliestVisit.startedAt : null,
+    lastSeen: latestVisit ? latestVisit.lastActivityAt : null,
+    isLive: latestVisit ? latestVisit.isLive : false,
+    visitCount: sortedVisits.length,
+    isReturning: sortedVisits.length > 1,
+    totalActiveSeconds,
+    visits: sortedVisits,
+  };
+}
+
+export function getVisitorsData({
+  siteId = "all",
+  search = "",
+  segment = "all",
+} = {}) {
+  const selectedSiteId = normalizeSelectedSiteId(siteId);
+  const query = search.trim().toLowerCase();
+
+  const allForSite = SAMPLE_VISITORS.filter(
+    (visitor) => selectedSiteId === "all" || visitor.siteId === selectedSiteId
+  )
+    .map(normalizeVisitorRecord)
+    .sort((a, b) => Date.parse(b.lastSeen) - Date.parse(a.lastSeen));
+
+  const filtered = allForSite.filter((visitor) => {
+    if (segment === "new" && visitor.isReturning) {
+      return false;
+    }
+    if (segment === "returning" && !visitor.isReturning) {
+      return false;
+    }
+
+    if (!query) {
+      return true;
+    }
+
+    const haystack = [
+      visitor.id,
+      visitor.location,
+      visitor.device,
+      visitor.browser,
+      visitor.os,
+      visitor.referrer,
+      visitor.siteName,
+      visitor.siteDomain,
+      ...visitor.visits.flatMap((visit) =>
+        visit.pages.flatMap((page) => [page.path, page.title])
+      ),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(query);
+  });
+
+  return {
+    selectedSiteId,
+    selectedSite: getSiteById(selectedSiteId),
+    totalForSite: allForSite.length,
+    visitors: filtered,
+  };
+}
+
+export function getVisitorDetail(visitorId, siteId = "all") {
+  if (!visitorId) {
+    return null;
+  }
+  const selectedSiteId = normalizeSelectedSiteId(siteId);
+  const found = SAMPLE_VISITORS.find(
+    (visitor) =>
+      visitor.id === visitorId &&
+      (selectedSiteId === "all" || visitor.siteId === selectedSiteId)
+  );
+  return found ? normalizeVisitorRecord(found) : null;
 }
