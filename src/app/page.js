@@ -7,12 +7,20 @@ export default function HomePage() {
     <main className="t4l-page-shell mx-auto flex min-h-dvh w-full max-w-[880px] flex-col justify-between">
       <header className="flex flex-wrap items-center justify-between gap-[16px] border-b border-sand pb-[24px]">
         <Logo href="/" size="md" />
-        <Link
-          href="/styleguide"
-          className="t4l-hover-tint inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] font-medium text-deep-terracotta no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
-        >
-          Styleguide
-        </Link>
+        <div className="flex items-center gap-[8px]">
+          <Link
+            href="/styleguide"
+            className="t4l-hover-tint inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] font-medium text-deep-terracotta no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+          >
+            Styleguide
+          </Link>
+          <Link
+            href="/login"
+            className="t4l-btn t4l-btn-secondary inline-flex min-h-[44px] items-center rounded-control px-[14px] text-[14px] font-medium no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+          >
+            Sign in
+          </Link>
+        </div>
       </header>
 
       <div className="my-[clamp(32px,6vw,48px)] flex flex-col gap-[32px]">
@@ -28,25 +36,22 @@ export default function HomePage() {
         </div>
 
         <Panel
-          title="Foundation setup"
-          subtitle="Design tokens, typography, brand assets, and core UI primitives are ready to inspect."
+          title="Get started"
+          subtitle="Sign in with an email magic link to add your Vercel sites and view your dashboard."
         >
           <div className="flex flex-wrap items-center gap-[12px]">
             <Link
-              href="/dashboard"
+              href="/login"
               className="t4l-btn t4l-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-control px-[16px] py-[10px] text-[16px] font-medium no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
             >
-              Open /dashboard
+              Sign in with magic link
             </Link>
             <Link
-              href="/styleguide"
+              href="/dashboard"
               className="t4l-btn t4l-btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-control px-[16px] py-[10px] text-[16px] font-medium no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
             >
-              Open /styleguide
+              Open dashboard
             </Link>
-            <span className="text-[14px] text-stone">
-              Sample data only — auth, database, and tracking script are not enabled yet.
-            </span>
           </div>
         </Panel>
       </div>

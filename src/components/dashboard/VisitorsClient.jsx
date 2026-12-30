@@ -10,12 +10,9 @@ import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import SiteSelector from "@/components/dashboard/SiteSelector";
 import {
   formatDuration,
-  formatRelativeToSampleNow,
+  formatRelativeTime,
   formatUtcDateTime,
-  getVisitorDetail,
-  getVisitorsData,
-  normalizeSelectedSiteId,
-} from "@/data/sampleDashboardData";
+} from "@/lib/analytics";
 import { resolveDevPreviewState } from "@/lib/viewState";
 
 const SEGMENTS = [
@@ -25,7 +22,6 @@ const SEGMENTS = [
 ];
 
 function getTrailDotSize(activeSeconds) {
-  // Scale dot between 10px and 20px based on active seconds on page.
   return Math.max(10, Math.min(20, Math.round(8 + activeSeconds / 15)));
 }
 
@@ -51,7 +47,7 @@ function VisitorDrawerBody({ visitor, onClose }) {
     { label: "First seen", value: formatUtcDateTime(visitor.firstSeen) },
     {
       label: "Last seen",
-      value: `${formatUtcDateTime(visitor.lastSeen)} (${formatRelativeToSampleNow(visitor.lastSeen)})`,
+      value: `${formatUtcDateTime(visitor.lastSeen)} (${formatRelativeTime(visitor.lastSeen)})`,
     },
     { label: "Location", value: visitor.location },
     { label: "Device", value: visitor.device },
@@ -70,7 +66,7 @@ function VisitorDrawerBody({ visitor, onClose }) {
             }`}
             aria-hidden="true"
           />
-          {visitor.isLive ? "Sample live visitor" : "Sample recent visitor"}
+          {visitor.isLive ? "Live visitor" : "Recent visitor"}
         </span>
         <span className="text-[14px] text-stone">{visitor.siteDomain}</span>
       </div>
@@ -106,114 +102,129 @@ function VisitorDrawerBody({ visitor, onClose }) {
           </span>
         </div>
 
-        <div className="flex flex-col gap-[12px]">
-          {visitor.visits.map((visit, visitIndex) => {
-            const isExpanded = expandedIds.has(visit.id);
-            const panelId = `${baseId}-visit-${visit.id}`;
-            return (
-              <div
-                key={visit.id}
-                className="rounded-control bg-cream/55"
-              >
-                <button
-                  type="button"
-                  aria-expanded={isExpanded}
-                  aria-controls={panelId}
-                  onClick={() => toggleVisit(visit.id)}
-                  className="t4l-hover-tint flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-[12px] rounded-control px-[12px] py-[10px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
-                >
-                  <div className="flex min-w-0 flex-col gap-[2px]">
-                    <span className="text-[14px] font-medium text-ink">
-                      Visit {visitor.visits.length - visitIndex} ·{" "}
-                      {formatUtcDateTime(visit.startedAt)}
-                    </span>
-                    <span className="text-[14px] text-stone">
-                      {visit.pages.length}{" "}
-                      {visit.pages.length === 1 ? "page" : "pages"} ·{" "}
-                      {formatDuration(visit.activeSeconds)} active
-                    </span>
-                  </div>
-
-                  <svg
-                    width="18"
-                    height="18"
-                    viewBox="0 0 18 18"
-                    fill="none"
-                    aria-hidden="true"
-                    className={`shrink-0 text-stone transition-transform duration-[180ms] ease-out ${
-                      isExpanded ? "rotate-180" : "rotate-0"
-                    }`}
-                  >
-                    <path
-                      d="M4.5 6.75L9 11.25l4.5-4.5"
-                      stroke="currentColor"
-                      strokeWidth="1.75"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                  </svg>
-                </button>
-
+        {visitor.visits.length === 0 ? (
+          <p className="text-[14px] text-stone">
+            No visits recorded for this visitor yet.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-[12px]">
+            {visitor.visits.map((visit, visitIndex) => {
+              const isExpanded = expandedIds.has(visit.id);
+              const panelId = `${baseId}-visit-${visit.id}`;
+              return (
                 <div
-                  id={panelId}
-                  data-expanded={isExpanded ? "true" : "false"}
-                  aria-hidden={!isExpanded}
-                  className="t4l-collapse"
+                  key={visit.id}
+                  className="rounded-control bg-cream/55"
                 >
-                  <div className="t4l-collapse-inner">
-                    <div className="border-t border-sand px-[12px] py-[14px]">
-                      <ol
-                        aria-label="Page trail"
-                        className="flex flex-col gap-[4px]"
-                      >
-                        {visit.pages.map((page, pageIndex) => {
-                          const dotSize = getTrailDotSize(page.activeSeconds);
-                          const hasNext = pageIndex < visit.pages.length - 1;
-                          return (
-                            <li
-                              key={`${visit.id}-${page.path}-${pageIndex}`}
-                              className="t4l-hover-tint -mx-[6px] flex items-stretch gap-[12px] rounded-control px-[6px] py-[6px]"
-                            >
-                              <div className="flex w-[22px] shrink-0 flex-col items-center pt-[4px]">
-                                <span
-                                  className="inline-block shrink-0 rounded-full bg-terracotta"
-                                  style={{
-                                    width: `${dotSize}px`,
-                                    height: `${dotSize}px`,
-                                  }}
-                                  aria-hidden="true"
-                                />
-                                {hasNext ? (
-                                  <span
-                                    className="mt-[4px] w-[2px] flex-1 bg-sand"
-                                    aria-hidden="true"
-                                  />
-                                ) : null}
-                              </div>
-                              <div className="flex min-w-0 flex-1 flex-col gap-[2px] pb-[4px]">
-                                <div className="flex flex-wrap items-baseline justify-between gap-[8px]">
-                                  <span className="break-all text-[15px] font-medium text-ink">
-                                    {page.path}
-                                  </span>
-                                  <span className="shrink-0 text-[14px] text-stone">
-                                    {formatDuration(page.activeSeconds)}
-                                  </span>
-                                </div>
-                                <span className="text-[14px] text-stone">
-                                  {page.title || "Unknown"}
-                                </span>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ol>
+                  <button
+                    type="button"
+                    aria-expanded={isExpanded}
+                    aria-controls={panelId}
+                    onClick={() => toggleVisit(visit.id)}
+                    className="t4l-hover-tint flex min-h-[44px] w-full cursor-pointer items-center justify-between gap-[12px] rounded-control px-[12px] py-[10px] text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+                  >
+                    <div className="flex min-w-0 flex-col gap-[2px]">
+                      <span className="text-[14px] font-medium text-ink">
+                        Visit {visitor.visits.length - visitIndex} ·{" "}
+                        {formatUtcDateTime(visit.startedAt)}
+                      </span>
+                      <span className="text-[14px] text-stone">
+                        {visit.pages.length}{" "}
+                        {visit.pages.length === 1 ? "page" : "pages"} ·{" "}
+                        {formatDuration(visit.activeSeconds)} active
+                      </span>
+                    </div>
+
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 18 18"
+                      fill="none"
+                      aria-hidden="true"
+                      className={`shrink-0 text-stone transition-transform duration-[180ms] ease-out ${
+                        isExpanded ? "rotate-180" : "rotate-0"
+                      }`}
+                    >
+                      <path
+                        d="M4.5 6.75L9 11.25l4.5-4.5"
+                        stroke="currentColor"
+                        strokeWidth="1.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                  </button>
+
+                  <div
+                    id={panelId}
+                    data-expanded={isExpanded ? "true" : "false"}
+                    aria-hidden={!isExpanded}
+                    className="t4l-collapse"
+                  >
+                    <div className="t4l-collapse-inner">
+                      <div className="border-t border-sand px-[12px] py-[14px]">
+                        {visit.pages.length === 0 ? (
+                          <p className="text-[14px] text-stone">
+                            No page views recorded for this visit.
+                          </p>
+                        ) : (
+                          <ol
+                            aria-label="Page trail"
+                            className="flex flex-col gap-[4px]"
+                          >
+                            {visit.pages.map((page, pageIndex) => {
+                              const dotSize = getTrailDotSize(
+                                page.activeSeconds
+                              );
+                              const hasNext =
+                                pageIndex < visit.pages.length - 1;
+                              return (
+                                <li
+                                  key={page.id}
+                                  className="t4l-hover-tint -mx-[6px] flex items-stretch gap-[12px] rounded-control px-[6px] py-[6px]"
+                                >
+                                  <div className="flex w-[22px] shrink-0 flex-col items-center pt-[4px]">
+                                    <span
+                                      className="inline-block shrink-0 rounded-full bg-terracotta"
+                                      style={{
+                                        width: `${dotSize}px`,
+                                        height: `${dotSize}px`,
+                                      }}
+                                      aria-hidden="true"
+                                    />
+                                    {hasNext ? (
+                                      <span
+                                        className="mt-[4px] w-[2px] flex-1 bg-sand"
+                                        aria-hidden="true"
+                                      />
+                                    ) : null}
+                                  </div>
+                                  <div className="flex min-w-0 flex-1 flex-col gap-[2px] pb-[4px]">
+                                    <div className="flex flex-wrap items-baseline justify-between gap-[8px]">
+                                      <span className="break-all text-[15px] font-medium text-ink">
+                                        {page.path}
+                                      </span>
+                                      <span className="shrink-0 text-[14px] text-stone">
+                                        {formatDuration(page.activeSeconds)}
+                                      </span>
+                                    </div>
+                                    <span className="text-[14px] text-stone">
+                                      {page.title || "Unknown"}
+                                    </span>
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       <hr className="border-sand" />
@@ -228,10 +239,15 @@ function VisitorDrawerBody({ visitor, onClose }) {
 }
 
 /**
- * Visitors client view with URL-synced site selector, search, All/New/Returning
- * filters, stacked phone cards, and URL-persisted SideDrawer inspection.
+ * Visitors client view backed by real Supabase records, with empty states for
+ * real accounts without visitors yet and URL-persisted SideDrawer inspection.
  */
-export default function VisitorsClient() {
+export default function VisitorsClient({
+  sites = [],
+  selectedSiteId = "all",
+  visitors = [],
+  queryError = null,
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -240,7 +256,6 @@ export default function VisitorsClient() {
   const [segment, setSegment] = useState("all");
 
   const previewState = resolveDevPreviewState(searchParams);
-  const selectedSiteId = normalizeSelectedSiteId(searchParams.get("site"));
   const selectedVisitorId = searchParams.get("visitor") || "";
 
   function updateQueryParam(key, nextValue, method = "replace") {
@@ -267,13 +282,54 @@ export default function VisitorsClient() {
     updateQueryParam("visitor", "", "replace");
   }
 
-  const data = getVisitorsData({
-    siteId: selectedSiteId,
-    search,
-    segment,
+  const query = search.trim().toLowerCase();
+  const filteredVisitors = visitors.filter((visitor) => {
+    if (segment === "new" && visitor.isReturning) {
+      return false;
+    }
+    if (segment === "returning" && !visitor.isReturning) {
+      return false;
+    }
+    if (!query) {
+      return true;
+    }
+
+    const haystack = [
+      visitor.visitorKey,
+      visitor.id,
+      visitor.location,
+      visitor.device,
+      visitor.browser,
+      visitor.os,
+      visitor.referrer,
+      visitor.siteName,
+      visitor.siteDomain,
+      ...visitor.visits.flatMap((visit) =>
+        visit.pages.flatMap((page) => [page.path, page.title])
+      ),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return haystack.includes(query);
   });
 
-  const selectedVisitor = getVisitorDetail(selectedVisitorId, selectedSiteId);
+  const selectedVisitor =
+    visitors.find((v) => v.id === selectedVisitorId) || null;
+
+  const selectedSite =
+    selectedSiteId !== "all"
+      ? sites.find((s) => s.id === selectedSiteId) || null
+      : null;
+
+  const effectiveState =
+    previewState !== "ready"
+      ? previewState
+      : queryError
+        ? "error"
+        : visitors.length === 0
+          ? "empty"
+          : "ready";
 
   return (
     <div className="flex flex-col gap-[24px]">
@@ -283,12 +339,13 @@ export default function VisitorsClient() {
             Visitors
           </h1>
           <p className="max-w-[60ch] text-[14px] leading-[1.5] text-stone">
-            Sample visitor journeys ordered newest first. Select any visitor to
-            inspect their visits and page trail.
+            Visitor journeys ordered newest first. Select any visitor to inspect
+            their visits and page trail.
           </p>
         </div>
 
         <SiteSelector
+          sites={sites}
           value={selectedSiteId}
           onChange={(nextSite) => {
             const params = new URLSearchParams(searchParams.toString());
@@ -298,8 +355,8 @@ export default function VisitorsClient() {
               params.set("site", nextSite);
             }
             params.delete("visitor");
-            const query = params.toString();
-            router.replace(query ? `${pathname}?${query}` : pathname, {
+            const queryStr = params.toString();
+            router.replace(queryStr ? `${pathname}?${queryStr}` : pathname, {
               scroll: false,
             });
           }}
@@ -307,29 +364,49 @@ export default function VisitorsClient() {
         />
       </div>
 
-      {previewState !== "ready" ? (
+      {effectiveState !== "ready" ? (
         <DataStateNotice
-          state={previewState}
+          state={effectiveState}
           title={
-            previewState === "empty"
-              ? "No visitors yet"
-              : previewState === "error"
+            effectiveState === "loading"
+              ? "Loading visitors"
+              : effectiveState === "error"
                 ? "Could not load visitors"
-                : "Loading visitors"
+                : sites.length === 0
+                  ? "No sites added yet"
+                  : selectedSite
+                    ? `No visitors yet on ${selectedSite.name}`
+                    : "No visitors yet"
           }
           message={
-            previewState === "empty"
-              ? "Once visitors arrive on your connected sites, their anonymous trails will appear here."
-              : previewState === "error"
-                ? "A temporary issue prevented loading the sample visitor list."
+            effectiveState === "error"
+              ? queryError ||
+                "A temporary issue prevented loading the visitor list."
+              : effectiveState === "empty"
+                ? sites.length === 0
+                  ? "Add a Vercel site first on the Sites page."
+                  : "Once visitors arrive on your sites, anonymous visitor trails will appear here."
                 : undefined
           }
-          actionLabel="Return to sample data"
-          onAction={() => updateQueryParam("state", "")}
+          actionLabel={
+            previewState !== "ready"
+              ? "Return to view"
+              : effectiveState === "error"
+                ? "Try again"
+                : "Go to Sites"
+          }
+          onAction={() => {
+            if (previewState !== "ready") {
+              updateQueryParam("state", "");
+            } else if (effectiveState === "error") {
+              router.refresh();
+            } else {
+              router.push("/dashboard/sites");
+            }
+          }}
         />
       ) : (
         <>
-          {/* Search & All / New / Returning controls */}
           <Panel>
             <div className="flex flex-col gap-[16px] md:flex-row md:items-end md:justify-between">
               <Input
@@ -375,45 +452,36 @@ export default function VisitorsClient() {
             </div>
           </Panel>
 
-          {/* Visitor list */}
-          {data.visitors.length === 0 ? (
+          {filteredVisitors.length === 0 ? (
             <Panel
               key={`empty-${selectedSiteId}-${segment}`}
               className="t4l-fade-180"
               title="No matching visitors"
-              subtitle={
-                data.totalForSite === 0
-                  ? `No sample visitors recorded for ${
-                      data.selectedSite?.name || "this site"
-                    } yet.`
-                  : "Try adjusting your search term or switching the All / New / Returning filter."
-              }
+              subtitle="Try adjusting your search term or switching the All / New / Returning filter."
             >
-              {search || segment !== "all" ? (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setSearch("");
-                    setSegment("all");
-                  }}
-                >
-                  Clear filters
-                </Button>
-              ) : null}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setSearch("");
+                  setSegment("all");
+                }}
+              >
+                Clear filters
+              </Button>
             </Panel>
           ) : (
             <Panel
               key={`list-${selectedSiteId}-${segment}`}
               className="t4l-fade-180"
               title={
-                data.selectedSite
-                  ? `Sample visitors on ${data.selectedSite.name}`
-                  : "Sample visitors across all sites"
+                selectedSite
+                  ? `Visitors on ${selectedSite.name}`
+                  : "Visitors across all sites"
               }
-              subtitle={`Showing ${data.visitors.length} of ${data.totalForSite} sample visitors`}
+              subtitle={`Showing ${filteredVisitors.length} of ${visitors.length} visitors`}
             >
               <ul className="flex flex-col gap-[12px] md:gap-0 md:divide-y md:divide-sand">
-                {data.visitors.map((visitor) => {
+                {filteredVisitors.map((visitor) => {
                   const isSelected = selectedVisitor?.id === visitor.id;
                   const latestVisit = visitor.visits[0];
                   return (
@@ -429,11 +497,10 @@ export default function VisitorsClient() {
                           isSelected ? "bg-cream/80" : ""
                         }`}
                       >
-                        {/* Identity & trail preview */}
                         <div className="flex min-w-0 flex-1 flex-col gap-[6px]">
                           <div className="flex flex-wrap items-center gap-[8px]">
                             <span className="text-[16px] font-medium text-ink">
-                              {visitor.id}
+                              {visitor.visitorKey}
                             </span>
                             {visitor.isLive ? (
                               <span className="inline-flex items-center gap-[6px] rounded-control bg-cream px-[8px] py-[2px] text-[14px] font-medium text-sage">
@@ -452,15 +519,14 @@ export default function VisitorsClient() {
                             </span>
                           </div>
 
-                          {/* Mini joined-dot trail for latest visit */}
-                          {latestVisit ? (
+                          {latestVisit && latestVisit.pages.length > 0 ? (
                             <div
                               aria-hidden="true"
                               className="flex flex-wrap items-center gap-[6px]"
                             >
                               {latestVisit.pages.map((page, idx) => (
                                 <span
-                                  key={`${latestVisit.id}-${page.path}-${idx}`}
+                                  key={page.id}
                                   className="inline-flex items-center gap-[6px]"
                                 >
                                   <span
@@ -484,7 +550,6 @@ export default function VisitorsClient() {
                           ) : null}
                         </div>
 
-                        {/* Stacked metadata grid on phones, compact row on desktop */}
                         <dl className="grid grid-cols-2 gap-x-[16px] gap-y-[8px] text-[14px] sm:grid-cols-3 md:flex md:shrink-0 md:items-center md:gap-[20px]">
                           <div className="flex flex-col">
                             <dt className="text-stone md:sr-only">Location</dt>
@@ -514,7 +579,7 @@ export default function VisitorsClient() {
                           <div className="flex flex-col">
                             <dt className="text-stone md:sr-only">Last seen</dt>
                             <dd className="text-stone">
-                              {formatRelativeToSampleNow(visitor.lastSeen)}
+                              {formatRelativeTime(visitor.lastSeen)}
                             </dd>
                           </div>
                         </dl>
@@ -531,10 +596,14 @@ export default function VisitorsClient() {
       <SideDrawer
         open={Boolean(selectedVisitor)}
         onClose={closeVisitor}
-        title={selectedVisitor ? `Visitor ${selectedVisitor.id}` : "Visitor"}
+        title={
+          selectedVisitor
+            ? `Visitor ${selectedVisitor.visitorKey}`
+            : "Visitor"
+        }
         description={
           selectedVisitor
-            ? `Sample data · ${selectedVisitor.isReturning ? "Returning" : "New"} visitor on ${selectedVisitor.siteName}`
+            ? `${selectedVisitor.isReturning ? "Returning" : "New"} visitor on ${selectedVisitor.siteName}`
             : undefined
         }
       >

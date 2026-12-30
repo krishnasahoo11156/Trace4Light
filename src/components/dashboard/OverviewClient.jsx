@@ -6,30 +6,28 @@ import Panel from "@/components/ui/Panel";
 import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import SiteSelector from "@/components/dashboard/SiteSelector";
 import TrafficChart from "@/components/dashboard/TrafficChart";
-import {
-  formatDuration,
-  formatRelativeToSampleNow,
-  getOverviewData,
-  normalizeSelectedSiteId,
-} from "@/data/sampleDashboardData";
+import { formatDuration, formatRelativeTime } from "@/lib/analytics";
 import { resolveDevPreviewState } from "@/lib/viewState";
 
 /**
- * Overview client view with URL-synced site selector, KPI summary,
- * timeframe traffic chart, recent page views linking to visitor drawers,
- * and dev preview states.
+ * Overview client view backed by real Supabase queries, with empty states
+ * for accounts without tracking data yet and dev ?state= preview support.
  */
-export default function OverviewClient() {
+export default function OverviewClient({
+  sites = [],
+  overview,
+  queryError = null,
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const previewState = resolveDevPreviewState(searchParams);
-  const selectedSiteId = normalizeSelectedSiteId(searchParams.get("site"));
+  const selectedSiteId = overview?.selectedSiteId || "all";
 
   function updateQueryParam(key, nextValue) {
     const params = new URLSearchParams(searchParams.toString());
-    if (!nextValue || nextValue === "all") {
+    if (!nextValue || (key === "site" && nextValue === "all")) {
       params.delete(key);
     } else {
       params.set(key, nextValue);
@@ -49,7 +47,14 @@ export default function OverviewClient() {
     return `/dashboard/visitors?${params.toString()}`;
   }
 
-  const overview = getOverviewData(selectedSiteId);
+  const effectiveState =
+    previewState !== "ready"
+      ? previewState
+      : queryError
+        ? "error"
+        : !overview || !overview.hasAnyData
+          ? "empty"
+          : "ready";
 
   return (
     <div className="flex flex-col gap-[24px]">
@@ -59,37 +64,59 @@ export default function OverviewClient() {
             Overview
           </h1>
           <p className="max-w-[60ch] text-[14px] leading-[1.5] text-stone">
-            Sample data anchored to Dec 30, 2026 · 12:00 UTC. Live means
-            activity in the last 60s; visits end after 30m of inactivity.
+            Live means activity in the last 60s; visits end after 30m of
+            inactivity.
           </p>
         </div>
 
         <SiteSelector
+          sites={sites}
           value={selectedSiteId}
           onChange={(nextSite) => updateQueryParam("site", nextSite)}
           className="w-full sm:w-auto"
         />
       </div>
 
-      {previewState !== "ready" ? (
+      {effectiveState !== "ready" ? (
         <DataStateNotice
-          state={previewState}
+          state={effectiveState}
           title={
-            previewState === "empty"
-              ? "No overview data yet"
-              : previewState === "error"
+            effectiveState === "loading"
+              ? "Loading overview"
+              : effectiveState === "error"
                 ? "Could not load overview"
-                : "Loading overview"
+                : sites.length === 0
+                  ? "No sites added yet"
+                  : overview?.selectedSite
+                    ? `No visits yet for ${overview.selectedSite.name}`
+                    : "No visits recorded yet"
           }
           message={
-            previewState === "empty"
-              ? "Add a site and send your first event to see live visitors, visits today, and traffic."
-              : previewState === "error"
-                ? "A temporary issue prevented loading sample overview metrics."
+            effectiveState === "error"
+              ? queryError ||
+                "A temporary issue prevented loading overview metrics."
+              : effectiveState === "empty"
+                ? sites.length === 0
+                  ? "Add your first Vercel site on the Sites page to get started."
+                  : "Once tracking is enabled and your sites receive visits, live visitors, active time, and traffic will appear here."
                 : undefined
           }
-          actionLabel="Return to sample data"
-          onAction={() => updateQueryParam("state", "")}
+          actionLabel={
+            previewState !== "ready"
+              ? "Return to view"
+              : effectiveState === "error"
+                ? "Try again"
+                : "Go to Sites"
+          }
+          onAction={() => {
+            if (previewState !== "ready") {
+              updateQueryParam("state", "");
+            } else if (effectiveState === "error") {
+              router.refresh();
+            } else {
+              router.push("/dashboard/sites");
+            }
+          }}
         />
       ) : (
         <>
@@ -160,15 +187,14 @@ export default function OverviewClient() {
             title="Recent activity"
             subtitle={
               overview.selectedSite
-                ? `Latest sample page views on ${overview.selectedSite.name} (${overview.selectedSite.domain})`
-                : "Latest sample page views across all sites"
+                ? `Latest page views on ${overview.selectedSite.name} (${overview.selectedSite.domain})`
+                : "Latest page views across all sites"
             }
           >
             {overview.recentActivity.length === 0 ? (
               <p className="text-[16px] text-stone">
-                No sample page views recorded for{" "}
-                {overview.selectedSite?.name || "this selection"} yet — waiting
-                for the first event.
+                No page views recorded for{" "}
+                {overview.selectedSite?.name || "this selection"} yet.
               </p>
             ) : (
               <ul className="flex flex-col divide-y divide-sand">
@@ -197,7 +223,7 @@ export default function OverviewClient() {
                           ) : null}
                         </div>
                         <span className="truncate text-[14px] text-stone">
-                          {view.visitorId} · {view.siteDomain}
+                          {view.visitorLabel} · {view.siteDomain}
                         </span>
                       </div>
 
@@ -206,7 +232,7 @@ export default function OverviewClient() {
                           {formatDuration(view.activeSeconds)}
                         </span>
                         <span className="text-stone">
-                          {formatRelativeToSampleNow(view.viewedAt)}
+                          {formatRelativeTime(view.viewedAt)}
                         </span>
                       </div>
                     </Link>

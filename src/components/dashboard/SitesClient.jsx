@@ -9,10 +9,10 @@ import Panel from "@/components/ui/Panel";
 import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import {
   buildSampleSnippet,
-  formatRelativeToSampleNow,
+  formatRelativeTime,
   formatUtcDateTime,
-  getSitesData,
-} from "@/data/sampleDashboardData";
+} from "@/lib/analytics";
+import { createClient } from "@/lib/supabase/client";
 import { resolveDevPreviewState } from "@/lib/viewState";
 
 const HOSTNAME_REGEX =
@@ -42,7 +42,8 @@ function validateSiteForm(rawName, rawDomain, existingSites) {
         domainError = "Enter a valid hostname (for example, app.vercel.app).";
       }
     } catch {
-      domainError = "Enter a valid URL or domain (for example, app.vercel.app).";
+      domainError =
+        "Enter a valid URL or domain (for example, app.vercel.app).";
     }
   } else if (/[/?#\\]/.test(domainInput)) {
     domainError = "Domain cannot include a path or query.";
@@ -72,27 +73,47 @@ function validateSiteForm(rawName, rawDomain, existingSites) {
 }
 
 /**
- * Sites client view with site status cards, snippet copy feedback,
- * accessible Add site dialog, and dev ?state= preview states.
+ * Sites client view reading and writing real sites in Supabase (create, rename,
+ * and delete with confirmation), while enforcing DB rules via RLS + grants.
  */
-export default function SitesClient() {
+export default function SitesClient({
+  initialSites = [],
+  queryError = null,
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const previewState = resolveDevPreviewState(searchParams);
 
-  const [sites, setSites] = useState(() => getSitesData());
-  const [dialogOpen, setDialogOpen] = useState(false);
+  const [sites, setSites] = useState(initialSites);
+  const [statusBanner, setStatusBanner] = useState("");
+
+  // Add site dialog state
+  const [addOpen, setAddOpen] = useState(false);
   const [siteName, setSiteName] = useState("");
   const [siteDomain, setSiteDomain] = useState("");
   const [nameError, setNameError] = useState("");
   const [domainError, setDomainError] = useState("");
-  const [addedBanner, setAddedBanner] = useState("");
+  const [addSubmitError, setAddSubmitError] = useState("");
+  const [addLoading, setAddLoading] = useState(false);
 
+  // Rename site dialog state
+  const [renameTarget, setRenameTarget] = useState(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [renameError, setRenameError] = useState("");
+  const [renameLoading, setRenameLoading] = useState(false);
+
+  // Delete confirmation dialog state
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState("");
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // Snippet copy feedback
   const [copiedSiteId, setCopiedSiteId] = useState(null);
   const [copyErrorBySite, setCopyErrorBySite] = useState({});
 
-  const nameInputRef = useRef(null);
+  const addNameInputRef = useRef(null);
+  const renameInputRef = useRef(null);
   const copyTimersRef = useRef({});
 
   useEffect(() => {
@@ -116,17 +137,15 @@ export default function SitesClient() {
     setSiteDomain("");
     setNameError("");
     setDomainError("");
-    setDialogOpen(true);
+    setAddSubmitError("");
+    setAddOpen(true);
   }
 
-  function closeAddDialog() {
-    setDialogOpen(false);
-  }
-
-  function handleAddSubmit(event) {
+  async function handleAddSubmit(event) {
     event.preventDefault();
-    const result = validateSiteForm(siteName, siteDomain, sites);
+    setAddSubmitError("");
 
+    const result = validateSiteForm(siteName, siteDomain, sites);
     setNameError(result.nameError);
     setDomainError(result.domainError);
 
@@ -134,35 +153,130 @@ export default function SitesClient() {
       return;
     }
 
-    const nextIndex = sites.length + 1;
-    const newId = `site_sample_${nextIndex}`;
-    const newSite = {
-      id: newId,
-      name: result.name,
-      domain: result.normalizedDomain,
-      status: "waiting",
-      createdAt: "2026-12-30T12:00:00Z",
-      visitsToday: 0,
-      liveVisitors: 0,
-      lastEventAt: null,
-      snippet: buildSampleSnippet(newId),
-      isTemporary: true,
-    };
+    setAddLoading(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("sites")
+        .insert({
+          name: result.name,
+          domain: result.normalizedDomain,
+        })
+        .select("id, name, domain, status, last_event_at, created_at")
+        .single();
 
-    setSites((prev) => [newSite, ...prev]);
-    setAddedBanner(
-      `Added ${newSite.name} (${newSite.domain}) as Waiting. This preview addition lasts only until you refresh the page.`
-    );
-    setDialogOpen(false);
+      if (error) {
+        if (error.code === "23505") {
+          setDomainError("This domain is already in your sites list.");
+        } else {
+          setAddSubmitError(error.message || "Could not add site.");
+        }
+        return;
+      }
+
+      setSites((prev) => [data, ...prev]);
+      setStatusBanner(`Added ${data.name} (${data.domain}) as Waiting.`);
+      setAddOpen(false);
+      router.refresh();
+    } catch {
+      setAddSubmitError("Something went wrong saving your site. Try again.");
+    } finally {
+      setAddLoading(false);
+    }
   }
 
-  async function handleCopySnippet(site) {
+  function openRenameDialog(site) {
+    setRenameTarget(site);
+    setRenameValue(site.name);
+    setRenameError("");
+  }
+
+  async function handleRenameSubmit(event) {
+    event.preventDefault();
+    if (!renameTarget) {
+      return;
+    }
+
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
+      setRenameError("Enter a site name.");
+      return;
+    }
+
+    setRenameError("");
+    setRenameLoading(true);
+    try {
+      const supabase = createClient();
+      const { data, error } = await supabase
+        .from("sites")
+        .update({ name: trimmed })
+        .eq("id", renameTarget.id)
+        .select("id, name")
+        .single();
+
+      if (error) {
+        setRenameError(error.message || "Could not rename site.");
+        return;
+      }
+
+      setSites((prev) =>
+        prev.map((site) =>
+          site.id === data.id ? { ...site, name: data.name } : site
+        )
+      );
+      setStatusBanner(`Renamed site to ${data.name}.`);
+      setRenameTarget(null);
+      router.refresh();
+    } catch {
+      setRenameError("Something went wrong renaming the site.");
+    } finally {
+      setRenameLoading(false);
+    }
+  }
+
+  function openDeleteDialog(site) {
+    setDeleteTarget(site);
+    setDeleteError("");
+  }
+
+  async function handleConfirmDelete() {
+    if (!deleteTarget) {
+      return;
+    }
+
+    setDeleteError("");
+    setDeleteLoading(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase
+        .from("sites")
+        .delete()
+        .eq("id", deleteTarget.id);
+
+      if (error) {
+        setDeleteError(error.message || "Could not delete site.");
+        return;
+      }
+
+      const deletedName = deleteTarget.name;
+      setSites((prev) => prev.filter((site) => site.id !== deleteTarget.id));
+      setStatusBanner(`Deleted ${deletedName}.`);
+      setDeleteTarget(null);
+      router.refresh();
+    } catch {
+      setDeleteError("Something went wrong deleting the site.");
+    } finally {
+      setDeleteLoading(false);
+    }
+  }
+
+  async function handleCopySnippet(siteId, snippet) {
     setCopyErrorBySite((prev) => {
-      if (!prev[site.id]) {
+      if (!prev[siteId]) {
         return prev;
       }
       const next = { ...prev };
-      delete next[site.id];
+      delete next[siteId];
       return next;
     });
 
@@ -175,24 +289,33 @@ export default function SitesClient() {
         throw new Error("Clipboard API unavailable");
       }
 
-      await navigator.clipboard.writeText(site.snippet);
+      await navigator.clipboard.writeText(snippet);
 
-      if (copyTimersRef.current[site.id]) {
-        clearTimeout(copyTimersRef.current[site.id]);
+      if (copyTimersRef.current[siteId]) {
+        clearTimeout(copyTimersRef.current[siteId]);
       }
 
-      setCopiedSiteId(site.id);
-      copyTimersRef.current[site.id] = setTimeout(() => {
-        setCopiedSiteId((current) => (current === site.id ? null : current));
+      setCopiedSiteId(siteId);
+      copyTimersRef.current[siteId] = setTimeout(() => {
+        setCopiedSiteId((current) => (current === siteId ? null : current));
       }, 2000);
     } catch {
       setCopyErrorBySite((prev) => ({
         ...prev,
-        [site.id]:
+        [siteId]:
           "Could not copy snippet automatically. Select and copy it manually.",
       }));
     }
   }
+
+  const effectiveState =
+    previewState !== "ready"
+      ? previewState
+      : queryError
+        ? "error"
+        : sites.length === 0
+          ? "empty"
+          : "ready";
 
   return (
     <div className="flex flex-col gap-[24px]">
@@ -202,8 +325,8 @@ export default function SitesClient() {
             Sites
           </h1>
           <p className="max-w-[60ch] text-[14px] leading-[1.5] text-stone">
-            Sample Vercel projects and their installation snippets. Snippets
-            shown here are placeholders and do not send live data yet.
+            Your Vercel sites and installation snippets. Tracking endpoints are
+            not connected yet.
           </p>
         </div>
 
@@ -212,66 +335,101 @@ export default function SitesClient() {
         </Button>
       </div>
 
-      {addedBanner ? (
+      {statusBanner ? (
         <div
           role="status"
           aria-live="polite"
           className="t4l-fade-180 flex flex-wrap items-center justify-between gap-[12px] rounded-panel bg-paper px-[20px] py-[14px]"
         >
-          <p className="text-[14px] leading-[1.5] text-ink">{addedBanner}</p>
-          <span className="text-[14px] font-medium text-stone">
-            Temporary preview
-          </span>
+          <p className="text-[14px] leading-[1.5] text-ink">{statusBanner}</p>
+          <button
+            type="button"
+            onClick={() => setStatusBanner("")}
+            className="t4l-hover-tint min-h-[44px] cursor-pointer rounded-control px-[10px] text-[14px] font-medium text-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+          >
+            Dismiss
+          </button>
         </div>
       ) : null}
 
-      {previewState !== "ready" ? (
+      {effectiveState !== "ready" ? (
         <DataStateNotice
-          state={previewState}
+          state={effectiveState}
           title={
-            previewState === "empty"
-              ? "No sites added yet"
-              : previewState === "error"
+            effectiveState === "loading"
+              ? "Loading sites"
+              : effectiveState === "error"
                 ? "Could not load sites"
-                : "Loading sites"
+                : "No sites added yet"
           }
           message={
-            previewState === "empty"
-              ? "Add your first Vercel site to generate a tracking snippet."
-              : previewState === "error"
-                ? "A temporary issue prevented loading your sample sites."
+            effectiveState === "error"
+              ? queryError || "A temporary issue prevented loading your sites."
+              : effectiveState === "empty"
+                ? "Add your first Vercel site to get its tracking snippet."
                 : undefined
           }
-          actionLabel="Return to sample data"
-          onAction={clearPreviewState}
+          actionLabel={
+            previewState !== "ready"
+              ? "Return to view"
+              : effectiveState === "error"
+                ? "Try again"
+                : "Add site"
+          }
+          onAction={() => {
+            if (previewState !== "ready") {
+              clearPreviewState();
+            } else if (effectiveState === "error") {
+              router.refresh();
+            } else {
+              openAddDialog();
+            }
+          }}
         />
       ) : (
         <div className="flex flex-col gap-[20px]">
           {sites.map((site) => {
             const isConnected = site.status === "connected";
+            const snippet = buildSampleSnippet(site.id);
             const isCopied = copiedSiteId === site.id;
             const copyError = copyErrorBySite[site.id];
 
             return (
               <Panel
                 key={site.id}
-                className={site.isTemporary ? "t4l-fade-180" : ""}
+                className="t4l-fade-180"
                 title={site.name}
                 subtitle={site.domain}
                 action={
-                  <span
-                    className={`inline-flex items-center gap-[8px] rounded-control bg-cream px-[12px] py-[6px] text-[14px] font-medium ${
-                      isConnected ? "text-sage" : "text-stone"
-                    }`}
-                  >
+                  <div className="flex flex-wrap items-center gap-[8px]">
                     <span
-                      className={`h-[8px] w-[8px] rounded-full ${
-                        isConnected ? "bg-sage" : "bg-stone"
+                      className={`inline-flex items-center gap-[8px] rounded-control bg-cream px-[12px] py-[6px] text-[14px] font-medium ${
+                        isConnected ? "text-sage" : "text-stone"
                       }`}
-                      aria-hidden="true"
-                    />
-                    {isConnected ? "Connected" : "Waiting"}
-                  </span>
+                    >
+                      <span
+                        className={`h-[8px] w-[8px] rounded-full ${
+                          isConnected ? "bg-sage" : "bg-stone"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      {isConnected ? "Connected" : "Waiting"}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openRenameDialog(site)}
+                    >
+                      Rename
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openDeleteDialog(site)}
+                    >
+                      Delete
+                    </Button>
+                  </div>
                 }
               >
                 <div className="flex flex-col gap-[16px]">
@@ -279,22 +437,11 @@ export default function SitesClient() {
                     <span className="text-stone">
                       Last event:{" "}
                       <strong className="font-medium text-ink">
-                        {site.lastEventAt
-                          ? `${formatRelativeToSampleNow(site.lastEventAt)} (${formatUtcDateTime(site.lastEventAt)})`
+                        {site.last_event_at
+                          ? `${formatRelativeTime(site.last_event_at)} (${formatUtcDateTime(site.last_event_at)})`
                           : "No events yet"}
                       </strong>
                     </span>
-
-                    {site.isTemporary ? (
-                      <span className="text-deep-terracotta">
-                        Added in memory only — lasts until refresh
-                      </span>
-                    ) : (
-                      <span className="text-stone">
-                        {site.visitsToday}{" "}
-                        {site.visitsToday === 1 ? "visit" : "visits"} today
-                      </span>
-                    )}
                   </div>
 
                   <hr className="border-sand" />
@@ -305,19 +452,19 @@ export default function SitesClient() {
                         Tracking snippet
                       </span>
                       <span className="text-[14px] text-stone">
-                        Sample only — not working yet
+                        Not working yet — tracking script is not connected
                       </span>
                     </div>
 
                     <div className="flex flex-col gap-[12px] rounded-control bg-cream p-[12px] sm:flex-row sm:items-center sm:justify-between">
                       <pre className="min-w-0 flex-1 overflow-x-auto font-mono text-[13px] leading-[1.5] text-ink">
-                        <code>{site.snippet}</code>
+                        <code>{snippet}</code>
                       </pre>
 
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => handleCopySnippet(site)}
+                        onClick={() => handleCopySnippet(site.id, snippet)}
                         aria-label={`Copy tracking snippet for ${site.name}`}
                         className="min-w-[88px] shrink-0 self-start sm:self-center"
                       >
@@ -341,12 +488,17 @@ export default function SitesClient() {
         </div>
       )}
 
+      {/* Add site dialog */}
       <Dialog
-        open={dialogOpen}
-        onClose={closeAddDialog}
-        initialFocusRef={nameInputRef}
+        open={addOpen}
+        onClose={() => {
+          if (!addLoading) {
+            setAddOpen(false);
+          }
+        }}
+        initialFocusRef={addNameInputRef}
         title="Add site"
-        description="Preview only — added sites are kept in memory until you refresh."
+        description="Add one of your Vercel websites to generate its tracking snippet."
       >
         <form
           onSubmit={handleAddSubmit}
@@ -354,12 +506,13 @@ export default function SitesClient() {
           className="flex flex-col gap-[20px]"
         >
           <Input
-            ref={nameInputRef}
+            ref={addNameInputRef}
             label="Site name"
             placeholder="Portfolio"
             value={siteName}
             onChange={(event) => setSiteName(event.target.value)}
             error={nameError}
+            disabled={addLoading}
             required
           />
 
@@ -374,20 +527,119 @@ export default function SitesClient() {
             inputMode="url"
             error={domainError}
             hint="Enter a hostname without paths or spaces, or paste an https:// URL."
+            disabled={addLoading}
+            required
+          />
+
+          {addSubmitError ? (
+            <p role="alert" className="text-[14px] text-deep-terracotta">
+              {addSubmitError}
+            </p>
+          ) : null}
+
+          <hr className="border-sand" />
+
+          <div className="flex flex-wrap items-center justify-end gap-[12px]">
+            <Button
+              variant="secondary"
+              disabled={addLoading}
+              onClick={() => setAddOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" loading={addLoading}>
+              Add site
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+
+      {/* Rename site dialog */}
+      <Dialog
+        open={Boolean(renameTarget)}
+        onClose={() => {
+          if (!renameLoading) {
+            setRenameTarget(null);
+          }
+        }}
+        initialFocusRef={renameInputRef}
+        title="Rename site"
+        description={renameTarget ? renameTarget.domain : undefined}
+      >
+        <form
+          onSubmit={handleRenameSubmit}
+          noValidate
+          className="flex flex-col gap-[20px]"
+        >
+          <Input
+            ref={renameInputRef}
+            label="Site name"
+            value={renameValue}
+            onChange={(event) => setRenameValue(event.target.value)}
+            error={renameError}
+            disabled={renameLoading}
             required
           />
 
           <hr className="border-sand" />
 
           <div className="flex flex-wrap items-center justify-end gap-[12px]">
-            <Button variant="secondary" onClick={closeAddDialog}>
+            <Button
+              variant="secondary"
+              disabled={renameLoading}
+              onClick={() => setRenameTarget(null)}
+            >
               Cancel
             </Button>
-            <Button type="submit" variant="primary">
-              Add site
+            <Button type="submit" variant="primary" loading={renameLoading}>
+              Save name
             </Button>
           </div>
         </form>
+      </Dialog>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!deleteLoading) {
+            setDeleteTarget(null);
+          }
+        }}
+        title={deleteTarget ? `Delete ${deleteTarget.name}?` : "Delete site"}
+        description={deleteTarget ? deleteTarget.domain : undefined}
+      >
+        <div className="flex flex-col gap-[20px]">
+          <p className="text-[16px] leading-[1.6] text-ink">
+            Deleting this site permanently removes it along with any visitors,
+            visits, and page views recorded for it.
+          </p>
+
+          {deleteError ? (
+            <p role="alert" className="text-[14px] text-deep-terracotta">
+              {deleteError}
+            </p>
+          ) : null}
+
+          <hr className="border-sand" />
+
+          <div className="flex flex-wrap items-center justify-end gap-[12px]">
+            <Button
+              variant="secondary"
+              disabled={deleteLoading}
+              onClick={() => setDeleteTarget(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              loading={deleteLoading}
+              onClick={handleConfirmDelete}
+            >
+              Delete site
+            </Button>
+          </div>
+        </div>
       </Dialog>
     </div>
   );

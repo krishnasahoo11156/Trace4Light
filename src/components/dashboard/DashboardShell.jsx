@@ -6,16 +6,17 @@ import { useEffect, useId, useRef, useState } from "react";
 import Logo from "@/components/Logo";
 
 const NAV_ITEMS = [
-  { href: "/dashboard", label: "Overview", prefetch: true },
-  { href: "/dashboard/visitors", label: "Visitors", prefetch: true },
-  { href: "/dashboard/sites", label: "Sites", prefetch: true },
+  { href: "/dashboard", label: "Overview" },
+  { href: "/dashboard/visitors", label: "Visitors" },
+  { href: "/dashboard/sites", label: "Sites" },
 ];
 
 /**
- * Shared dashboard shell with desktop nav, accessible phone dropdown menu
- * (closes on Esc, outside tap, or link selection), and clear Sample data badge.
+ * Shared dashboard shell with desktop nav, accessible phone menu
+ * (closes on Esc, outside tap, or choosing a link), signed-in user email,
+ * and server-backed sign out.
  */
-export default function DashboardShell({ children }) {
+export default function DashboardShell({ userEmail = "", children }) {
   const pathname = usePathname();
   const menuId = useId();
   const menuButtonRef = useRef(null);
@@ -67,39 +68,51 @@ export default function DashboardShell({ children }) {
       <header className="relative flex items-center justify-between gap-[12px] border-b border-sand pb-[16px]">
         <div className="flex min-w-0 items-center gap-[12px]">
           <Logo href="/" size="md" />
-          <span className="inline-flex shrink-0 items-center gap-[6px] rounded-control bg-paper px-[10px] py-[4px] text-[14px] font-medium text-sage">
-            <span
-              className="h-[8px] w-[8px] rounded-full bg-sage"
-              aria-hidden="true"
-            />
-            Sample data
-          </span>
         </div>
 
         {/* Desktop navigation */}
-        <nav
-          aria-label="Dashboard navigation"
-          className="hidden items-center gap-[4px] md:flex"
-        >
-          {NAV_ITEMS.map((item) => {
-            const active = isActive(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                prefetch={item.prefetch}
-                aria-current={active ? "page" : undefined}
-                className={`t4l-hover-tint inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta ${
-                  active
-                    ? "bg-paper font-medium text-ink"
-                    : "text-stone hover:text-ink"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <div className="hidden items-center gap-[12px] md:flex">
+          <nav
+            aria-label="Dashboard navigation"
+            className="flex items-center gap-[4px]"
+          >
+            {NAV_ITEMS.map((item) => {
+              const active = isActive(item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`t4l-hover-tint inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta ${
+                    active
+                      ? "bg-paper font-medium text-ink"
+                      : "text-stone hover:text-ink"
+                  }`}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {userEmail ? (
+            <span
+              title={userEmail}
+              className="max-w-[190px] truncate text-[14px] text-stone"
+            >
+              {userEmail}
+            </span>
+          ) : null}
+
+          <form action="/auth/signout" method="post">
+            <button
+              type="submit"
+              className="t4l-btn t4l-btn-secondary inline-flex min-h-[44px] cursor-pointer items-center rounded-control px-[12px] text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+            >
+              Sign out
+            </button>
+          </form>
+        </div>
 
         {/* Phone menu trigger */}
         <div className="md:hidden">
@@ -149,7 +162,7 @@ export default function DashboardShell({ children }) {
             ref={menuRef}
             id={menuId}
             aria-label="Mobile dashboard navigation"
-            className="absolute top-full right-0 z-40 mt-[8px] w-full max-w-[260px] rounded-panel bg-paper p-[8px] shadow-[var(--shadow-floating)] md:hidden"
+            className="absolute top-full right-0 z-40 mt-[8px] w-full max-w-[280px] rounded-panel bg-paper p-[8px] shadow-[var(--shadow-floating)] md:hidden"
           >
             <ul className="flex flex-col divide-y divide-sand">
               {NAV_ITEMS.map((item) => {
@@ -158,7 +171,6 @@ export default function DashboardShell({ children }) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
-                      prefetch={item.prefetch}
                       aria-current={active ? "page" : undefined}
                       onClick={() => setMenuOpen(false)}
                       className={`t4l-hover-tint flex min-h-[44px] items-center justify-between rounded-control px-[12px] text-[16px] no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta ${
@@ -178,6 +190,23 @@ export default function DashboardShell({ children }) {
                   </li>
                 );
               })}
+
+              <li className="pt-[4px]">
+                {userEmail ? (
+                  <p className="truncate px-[12px] pt-[8px] text-[14px] text-stone">
+                    {userEmail}
+                  </p>
+                ) : null}
+                <form action="/auth/signout" method="post">
+                  <button
+                    type="submit"
+                    onClick={() => setMenuOpen(false)}
+                    className="t4l-hover-tint flex min-h-[44px] w-full cursor-pointer items-center rounded-control px-[12px] text-left text-[16px] font-medium text-deep-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+                  >
+                    Sign out
+                  </button>
+                </form>
+              </li>
             </ul>
           </nav>
         ) : null}
