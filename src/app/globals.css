@@ -161,6 +161,78 @@
   transition: background-color 180ms ease-out, color 180ms ease-out;
 }
 
+/* Subtle 180ms fade for dashboard filter/site content updates */
+@keyframes t4lFadeIn180 {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.t4l-fade-180 {
+  animation: t4lFadeIn180 180ms ease-out;
+}
+
+/* Smooth 180ms expand/collapse for visit history panels */
+.t4l-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 180ms ease-out,
+    opacity 180ms ease-out,
+    visibility 180ms ease-out;
+}
+
+.t4l-collapse[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
+.t4l-collapse-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* TrafficChart 300ms ease-out cross-fade and 220ms sliding pill */
+@keyframes t4lChartFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes t4lChartFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.t4l-chart-in {
+  animation: t4lChartFadeIn 300ms ease-out forwards;
+}
+
+.t4l-chart-out {
+  animation: t4lChartFadeOut 300ms ease-out forwards;
+}
+
+.t4l-pill-slider {
+  transition: transform 220ms ease-out;
+}
+
+.t4l-chart-dot {
+  transition: r 180ms ease-out;
+}
+
 /* Inputs: single clean focus ring, smooth border transition, error border kept on focus */
 .t4l-input {
   border: 1px solid var(--t4l-stone);
@@ -251,5 +323,11 @@
   .t4l-btn:hover,
   .t4l-btn:active {
     transform: none !important;
+  }
+
+  .t4l-chart-in,
+  .t4l-chart-out,
+  .t4l-fade-180 {
+    animation-duration: 0.01ms !important;
   }
 }

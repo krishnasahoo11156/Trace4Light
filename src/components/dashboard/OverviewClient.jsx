@@ -95,8 +95,9 @@ export default function OverviewClient() {
         <>
           {/* KPI summary */}
           <section
+            key={`kpi-${selectedSiteId}`}
             aria-label="Key metrics"
-            className="grid grid-cols-1 gap-[16px] sm:grid-cols-3"
+            className="t4l-fade-180 grid grid-cols-1 gap-[16px] sm:grid-cols-3"
           >
             <Panel>
               <div className="flex flex-col gap-[8px]">
@@ -150,10 +151,12 @@ export default function OverviewClient() {
           </section>
 
           {/* Traffic chart */}
-          <TrafficChart traffic={overview.traffic} />
+          <TrafficChart traffic={overview.traffic} siteKey={selectedSiteId} />
 
           {/* Recent activity (up to 8 latest page views) */}
           <Panel
+            key={`recent-${selectedSiteId}`}
+            className="t4l-fade-180"
             title="Recent activity"
             subtitle={
               overview.selectedSite

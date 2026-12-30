@@ -140,7 +140,7 @@ function VisitorDrawerBody({ visitor, onClose }) {
                     viewBox="0 0 18 18"
                     fill="none"
                     aria-hidden="true"
-                    className={`shrink-0 text-stone transition-transform duration-150 ${
+                    className={`shrink-0 text-stone transition-transform duration-[180ms] ease-out ${
                       isExpanded ? "rotate-180" : "rotate-0"
                     }`}
                   >
@@ -154,58 +154,62 @@ function VisitorDrawerBody({ visitor, onClose }) {
                   </svg>
                 </button>
 
-                {isExpanded ? (
-                  <div
-                    id={panelId}
-                    className="border-t border-sand px-[12px] py-[14px]"
-                  >
-                    <ol
-                      aria-label="Page trail"
-                      className="flex flex-col gap-[4px]"
-                    >
-                      {visit.pages.map((page, pageIndex) => {
-                        const dotSize = getTrailDotSize(page.activeSeconds);
-                        const hasNext = pageIndex < visit.pages.length - 1;
-                        return (
-                          <li
-                            key={`${visit.id}-${page.path}-${pageIndex}`}
-                            className="t4l-hover-tint -mx-[6px] flex items-stretch gap-[12px] rounded-control px-[6px] py-[6px]"
-                          >
-                            <div className="flex w-[22px] shrink-0 flex-col items-center pt-[4px]">
-                              <span
-                                className="inline-block shrink-0 rounded-full bg-terracotta"
-                                style={{
-                                  width: `${dotSize}px`,
-                                  height: `${dotSize}px`,
-                                }}
-                                aria-hidden="true"
-                              />
-                              {hasNext ? (
+                <div
+                  id={panelId}
+                  data-expanded={isExpanded ? "true" : "false"}
+                  aria-hidden={!isExpanded}
+                  className="t4l-collapse"
+                >
+                  <div className="t4l-collapse-inner">
+                    <div className="border-t border-sand px-[12px] py-[14px]">
+                      <ol
+                        aria-label="Page trail"
+                        className="flex flex-col gap-[4px]"
+                      >
+                        {visit.pages.map((page, pageIndex) => {
+                          const dotSize = getTrailDotSize(page.activeSeconds);
+                          const hasNext = pageIndex < visit.pages.length - 1;
+                          return (
+                            <li
+                              key={`${visit.id}-${page.path}-${pageIndex}`}
+                              className="t4l-hover-tint -mx-[6px] flex items-stretch gap-[12px] rounded-control px-[6px] py-[6px]"
+                            >
+                              <div className="flex w-[22px] shrink-0 flex-col items-center pt-[4px]">
                                 <span
-                                  className="mt-[4px] w-[2px] flex-1 bg-sand"
+                                  className="inline-block shrink-0 rounded-full bg-terracotta"
+                                  style={{
+                                    width: `${dotSize}px`,
+                                    height: `${dotSize}px`,
+                                  }}
                                   aria-hidden="true"
                                 />
-                              ) : null}
-                            </div>
-                            <div className="flex min-w-0 flex-1 flex-col gap-[2px] pb-[4px]">
-                              <div className="flex flex-wrap items-baseline justify-between gap-[8px]">
-                                <span className="break-all text-[15px] font-medium text-ink">
-                                  {page.path}
-                                </span>
-                                <span className="shrink-0 text-[14px] text-stone">
-                                  {formatDuration(page.activeSeconds)}
+                                {hasNext ? (
+                                  <span
+                                    className="mt-[4px] w-[2px] flex-1 bg-sand"
+                                    aria-hidden="true"
+                                  />
+                                ) : null}
+                              </div>
+                              <div className="flex min-w-0 flex-1 flex-col gap-[2px] pb-[4px]">
+                                <div className="flex flex-wrap items-baseline justify-between gap-[8px]">
+                                  <span className="break-all text-[15px] font-medium text-ink">
+                                    {page.path}
+                                  </span>
+                                  <span className="shrink-0 text-[14px] text-stone">
+                                    {formatDuration(page.activeSeconds)}
+                                  </span>
+                                </div>
+                                <span className="text-[14px] text-stone">
+                                  {page.title || "Unknown"}
                                 </span>
                               </div>
-                              <span className="text-[14px] text-stone">
-                                {page.title || "Unknown"}
-                              </span>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
                   </div>
-                ) : null}
+                </div>
               </div>
             );
           })}
@@ -356,7 +360,7 @@ export default function VisitorsClient() {
                         type="button"
                         aria-pressed={active}
                         onClick={() => setSegment(item.key)}
-                        className={`t4l-hover-tint min-h-[44px] cursor-pointer rounded-control px-[14px] text-[14px] font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta ${
+                        className={`t4l-hover-tint min-h-[44px] cursor-pointer rounded-control px-[14px] text-[14px] font-medium transition-[background-color,color] duration-[180ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta ${
                           active
                             ? "bg-paper text-ink"
                             : "text-stone hover:text-ink"
@@ -374,6 +378,8 @@ export default function VisitorsClient() {
           {/* Visitor list */}
           {data.visitors.length === 0 ? (
             <Panel
+              key={`empty-${selectedSiteId}-${segment}`}
+              className="t4l-fade-180"
               title="No matching visitors"
               subtitle={
                 data.totalForSite === 0
@@ -397,6 +403,8 @@ export default function VisitorsClient() {
             </Panel>
           ) : (
             <Panel
+              key={`list-${selectedSiteId}-${segment}`}
+              className="t4l-fade-180"
               title={
                 data.selectedSite
                   ? `Sample visitors on ${data.selectedSite.name}`
