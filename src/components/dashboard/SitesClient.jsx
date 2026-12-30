@@ -8,7 +8,7 @@ import Input from "@/components/ui/Input";
 import Panel from "@/components/ui/Panel";
 import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import {
-  buildSampleSnippet,
+  buildTrackingSnippet,
   formatRelativeTime,
   formatUtcDateTime,
 } from "@/lib/analytics";
@@ -79,6 +79,7 @@ function validateSiteForm(rawName, rawDomain, existingSites) {
 export default function SitesClient({
   initialSites = [],
   queryError = null,
+  appOrigin = "",
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -325,8 +326,7 @@ export default function SitesClient({
             Sites
           </h1>
           <p className="max-w-[60ch] text-[14px] leading-[1.5] text-stone">
-            Your Vercel sites and installation snippets. Tracking endpoints are
-            not connected yet.
+            Your Vercel sites and installation snippets.
           </p>
         </div>
 
@@ -390,7 +390,7 @@ export default function SitesClient({
         <div className="flex flex-col gap-[20px]">
           {sites.map((site) => {
             const isConnected = site.status === "connected";
-            const snippet = buildSampleSnippet(site.id);
+            const snippet = buildTrackingSnippet(site.id, appOrigin);
             const isCopied = copiedSiteId === site.id;
             const copyError = copyErrorBySite[site.id];
 
@@ -452,7 +452,7 @@ export default function SitesClient({
                         Tracking snippet
                       </span>
                       <span className="text-[14px] text-stone">
-                        Not working yet — tracking script is not connected
+                        Paste inside your site&apos;s &lt;head&gt;
                       </span>
                     </div>
 

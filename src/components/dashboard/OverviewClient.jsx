@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Panel from "@/components/ui/Panel";
+import AutoRefresh from "@/components/dashboard/AutoRefresh";
 import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import SiteSelector from "@/components/dashboard/SiteSelector";
 import TrafficChart from "@/components/dashboard/TrafficChart";
@@ -58,6 +59,12 @@ export default function OverviewClient({
 
   return (
     <div className="flex flex-col gap-[24px]">
+      <AutoRefresh
+        enabled={
+          previewState === "ready" &&
+          (effectiveState === "ready" || effectiveState === "empty")
+        }
+      />
       <div className="flex flex-wrap items-end justify-between gap-[16px]">
         <div className="flex min-w-0 flex-col gap-[6px]">
           <h1 className="font-heading text-[clamp(28px,5vw,44px)] font-normal leading-[1.15] text-ink">
@@ -65,7 +72,7 @@ export default function OverviewClient({
           </h1>
           <p className="max-w-[60ch] text-[14px] leading-[1.5] text-stone">
             Live means activity in the last 60s; visits end after 30m of
-            inactivity.
+            inactivity. Updates every 15s while visible.
           </p>
         </div>
 

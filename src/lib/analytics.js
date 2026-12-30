@@ -2,8 +2,10 @@ export const SESSION_TIMEOUT_MINUTES = 30;
 export const LIVE_WINDOW_SECONDS = 60;
 export const LIVE_WINDOW_MS = LIVE_WINDOW_SECONDS * 1000;
 
-export function buildSampleSnippet(siteId) {
-  return `<script defer src="https://YOUR-T4L-URL/t4l.js" data-site="${siteId}"></script>`;
+export function buildTrackingSnippet(siteId, origin = "") {
+  const cleanOrigin = String(origin || "").replace(/\/+$/, "");
+  const src = cleanOrigin ? `${cleanOrigin}/t4l.js` : "/t4l.js";
+  return `<script defer src="${src}" data-site="${siteId}"></script>`;
 }
 
 export function isTimestampLive(isoString, nowMs = Date.now()) {

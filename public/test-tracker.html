@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trace4Light Tracker Local Test</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        background: #f7f2e8;
+        color: #26221c;
+        margin: 0;
+        padding: 32px 16px;
+        line-height: 1.55;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        background: #fffcf6;
+        border-radius: 14px;
+        padding: 24px;
+      }
+      h1, h2 {
+        margin-top: 0;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin: 16px 0;
+      }
+      button, a.btn {
+        min-height: 44px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        border: 1px solid #6e665a;
+        background: #fffcf6;
+        color: #26221c;
+        font-size: 15px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-flex;
+        align-items: center;
+      }
+      button.primary {
+        background: #b4532f;
+        border-color: transparent;
+        color: #fffcf6;
+      }
+      input {
+        min-height: 44px;
+        padding: 8px 12px;
+        border-radius: 8px;
+        border: 1px solid #6e665a;
+        font-size: 16px;
+        width: 100%;
+        max-width: 360px;
+      }
+      code {
+        background: #f7f2e8;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      section {
+        margin-top: 32px;
+        padding-top: 16px;
+        border-top: 1px solid #e6ddcc;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Trace4Light Local Tracker Test</h1>
+      <p>
+        Open this page with <code>?site=YOUR_SITE_ID</code> in the URL (for
+        example, <code>/test-tracker.html?site=...</code>) or enter your Site ID
+        below and click <strong>Load tracker</strong>.
+      </p>
+
+      <div class="row">
+        <input
+          id="siteIdInput"
+          type="text"
+          placeholder="Paste your site UUID from /dashboard/sites"
+          spellcheck="false"
+          autocapitalize="none"
+        />
+        <button id="loadBtn" class="primary" type="button">Load tracker</button>
+      </div>
+
+      <p id="statusText">Tracker not loaded yet.</p>
+
+      <section>
+        <h2>SPA &amp; Section Navigation</h2>
+        <div class="row">
+          <button id="spaPage2Btn" type="button">
+            SPA navigate to /pricing
+          </button>
+          <button id="spaQueryBtn" type="button">
+            Navigate with ?secret=123#section-two
+          </button>
+          <a class="btn" href="#section-one">Jump to #section-one</a>
+          <a class="btn" href="#section-two">Jump to #section-two</a>
+        </div>
+      </section>
+
+      <section id="section-one">
+        <h2>Section One</h2>
+        <p>Stay on this visible tab for 15+ seconds to trigger a heartbeat.</p>
+      </section>
+
+      <section id="section-two">
+        <h2>Section Two</h2>
+        <p>Switch to another tab to test hidden-tab pause and beacon flush.</p>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var siteParam = (params.get("site") || "").trim();
+        var input = document.getElementById("siteIdInput");
+        var status = document.getElementById("statusText");
+        var loadBtn = document.getElementById("loadBtn");
+
+        function mountTracker(siteId) {
+          if (!siteId) {
+            status.textContent = "Enter a valid site UUID first.";
+            return;
+          }
+          if (document.querySelector('script[data-t4l-loaded="1"]')) {
+            status.textContent = "Tracker already loaded for site " + siteId;
+            return;
+          }
+          var script = document.createElement("script");
+          script.defer = true;
+          script.src = "/t4l.js";
+          script.setAttribute("data-site", siteId);
+          script.setAttribute("data-t4l-loaded", "1");
+          document.head.appendChild(script);
+          status.textContent =
+            "Loaded /t4l.js for site " +
+            siteId +
+            " (query strings will be stripped from tracked paths).";
+        }
+
+        if (siteParam) {
+          input.value = siteParam;
+          mountTracker(siteParam);
+        }
+
+        loadBtn.addEventListener("click", function () {
+          var nextSite = input.value.trim();
+          if (nextSite) {
+            var nextUrl =
+              window.location.pathname +
+              "?site=" +
+              encodeURIComponent(nextSite) +
+              (window.location.hash || "");
+            window.history.replaceState({}, "", nextUrl);
+          }
+          mountTracker(nextSite);
+        });
+
+        document
+          .getElementById("spaPage2Btn")
+          .addEventListener("click", function () {
+            window.history.pushState({}, "", "/pricing");
+          });
+
+        document
+          .getElementById("spaQueryBtn")
+          .addEventListener("click", function () {
+            window.history.pushState(
+              {},
+              "",
+              "/test-tracker.html?secret=123#section-two"
+            );
+          });
+      })();
+    </script>
+  </body>
+</html>

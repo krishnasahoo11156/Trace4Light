@@ -240,26 +240,33 @@ export default function TrafficChart({ traffic, siteKey = "all" }) {
   const [focusedIndex, setFocusedIndex] = useState(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
 
-  const targetKey = `${siteKey}:${range}`;
   const targetSeries = traffic[range] || [];
+  const dataFingerprint = targetSeries
+    .map((pt) => `${pt.key}:${pt.count}`)
+    .join("|");
+  const rangeKey = `${siteKey}:${range}`;
+  const targetKey = `${rangeKey}:${dataFingerprint}`;
 
   const [view, setView] = useState(() => ({
     current: buildSnapshot(targetKey, range, targetSeries),
     previous: null,
+    rangeKey,
   }));
 
   if (view.current.key !== targetKey) {
     const reduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rangeChanged = view.rangeKey !== rangeKey;
     setView({
       current: buildSnapshot(targetKey, range, targetSeries),
       previous: reduced ? null : view.current,
+      rangeKey,
     });
-    if (activeIndex !== null) {
+    if (rangeChanged && activeIndex !== null) {
       setActiveIndex(null);
     }
-    if (focusedIndex !== null) {
+    if (rangeChanged && focusedIndex !== null) {
       setFocusedIndex(null);
     }
   }
