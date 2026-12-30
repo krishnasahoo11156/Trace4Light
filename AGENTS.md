@@ -15,7 +15,7 @@ Trace4Light is a multi-user analytics web application where developers sign up a
 3. **Secret protection**: Secret keys (service role keys, signing secrets, admin tokens) must never reach the browser or client bundles.
 4. **Server validation**: Validate and sanitize all incoming data on the server before storing or processing.
 5. **Pre-launch auth requirements**:
-   - Sign-up and sign-in use email + password with no emails sent.
+   - Sign-up and sign-in support email + password and GitHub OAuth, with no emails sent.
    - `"Forgot password"` (the only planned auth email flow) will be built later as its own step and is required before launch.
    - `"Confirm email"` is turned off in Supabase for development and must be reviewed before launch.
 

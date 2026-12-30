@@ -57,10 +57,20 @@ function isRateLimitError(error) {
   );
 }
 
+function mapInitialCallbackError(initialError) {
+  if (initialError === "oauth_cancelled") {
+    return "GitHub sign-in was cancelled. You can try again below.";
+  }
+  if (initialError === "oauth_failed") {
+    return "Could not complete GitHub sign-in. Please try again.";
+  }
+  return "";
+}
+
 /**
- * Email + password Sign in / Create account form using Supabase Auth.
+ * Email + password and GitHub OAuth Sign in / Create account form using Supabase Auth.
  */
-export default function LoginForm({ nextPath = "/dashboard" }) {
+export default function LoginForm({ initialError = "", nextPath = "/dashboard" }) {
   const router = useRouter();
 
   const [mode, setMode] = useState("signin");
@@ -73,10 +83,13 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [confirmError, setConfirmError] = useState("");
-  const [serverError, setServerError] = useState("");
+  const [serverError, setServerError] = useState(() =>
+    mapInitialCallbackError(initialError)
+  );
   const [infoNotice, setInfoNotice] = useState("");
 
   const [loading, setLoading] = useState(false);
+  const [oauthLoading, setOauthLoading] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   const inFlightRef = useRef(false);
@@ -85,6 +98,7 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
   const confirmRef = useRef(null);
 
   const isCoolingDown = cooldownSeconds > 0;
+  const isBusy = loading || oauthLoading;
   const isSignUp = mode === "signup";
   const modeIndex = isSignUp ? 1 : 0;
 
@@ -101,7 +115,7 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
   }, [isCoolingDown]);
 
   function switchMode(nextMode) {
-    if (nextMode === mode || inFlightRef.current || loading) {
+    if (nextMode === mode || inFlightRef.current || isBusy) {
       return;
     }
     setMode(nextMode);
@@ -162,10 +176,54 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
     return trimmedEmail;
   }
 
+  async function handleGitHubSignIn() {
+    if (inFlightRef.current || isBusy || isCoolingDown) {
+      return;
+    }
+
+    setServerError("");
+    setInfoNotice("");
+    inFlightRef.current = true;
+    setOauthLoading(true);
+
+    try {
+      const supabase = createClient();
+      const safeNext = sanitizeNextPath(nextPath);
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: "github",
+        options: {
+          redirectTo,
+        },
+      });
+
+      if (error) {
+        inFlightRef.current = false;
+        setOauthLoading(false);
+
+        if (isRateLimitError(error)) {
+          setServerError("Too many attempts. Please wait and try again.");
+          setCooldownSeconds(COOLDOWN_SECONDS);
+        } else if (isNetworkOrServerError(error)) {
+          setServerError(
+            "Couldn't connect. Check your internet and try again."
+          );
+        } else {
+          setServerError("Could not start GitHub sign-in. Please try again.");
+        }
+      }
+    } catch {
+      inFlightRef.current = false;
+      setOauthLoading(false);
+      setServerError("Couldn't connect. Check your internet and try again.");
+    }
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
 
-    if (inFlightRef.current || loading || isCoolingDown) {
+    if (inFlightRef.current || isBusy || isCoolingDown) {
       return;
     }
 
@@ -320,8 +378,8 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
       title={isSignUp ? "Create account" : "Sign in"}
       subtitle={
         isSignUp
-          ? "Create an account with your email and a password."
-          : "Enter your email and password to open your dashboard."
+          ? "Create an account with GitHub or your email and a password."
+          : "Sign in with GitHub or your email and password."
       }
     >
       <div className="flex flex-col gap-[20px]">
@@ -343,7 +401,7 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
                 type="button"
                 role="tab"
                 aria-selected={active}
-                disabled={loading}
+                disabled={isBusy}
                 onClick={() => switchMode(item.key)}
                 className={`relative z-10 min-h-[44px] cursor-pointer rounded-control px-[12px] text-center text-[14px] font-medium transition-colors duration-[180ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta disabled:cursor-not-allowed ${
                   active ? "text-ink" : "text-stone hover:text-ink"
@@ -353,6 +411,32 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
               </button>
             );
           })}
+        </div>
+
+        <Button
+          type="button"
+          variant="secondary"
+          loading={oauthLoading}
+          disabled={loading || isCoolingDown}
+          onClick={handleGitHubSignIn}
+          className="w-full"
+        >
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z" />
+          </svg>
+          <span>Continue with GitHub</span>
+        </Button>
+
+        <div className="flex items-center gap-[12px]" aria-hidden="true">
+          <span className="h-[1px] flex-1 bg-sand" />
+          <span className="text-[14px] text-stone">or</span>
+          <span className="h-[1px] flex-1 bg-sand" />
         </div>
 
         <form
@@ -379,7 +463,7 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
             autoComplete="email"
             inputMode="email"
             error={emailError}
-            disabled={loading}
+            disabled={isBusy}
             required
           />
 
@@ -388,7 +472,9 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
             label="Password"
             type={showPassword ? "text" : "password"}
             placeholder={
-              isSignUp ? `At least ${MIN_PASSWORD_LENGTH} characters` : "Enter password"
+              isSignUp
+                ? `At least ${MIN_PASSWORD_LENGTH} characters`
+                : "Enter password"
             }
             value={password}
             onChange={(event) => {
@@ -404,7 +490,7 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
                 ? `Minimum ${MIN_PASSWORD_LENGTH} characters.`
                 : undefined
             }
-            disabled={loading}
+            disabled={isBusy}
             required
             endAdornment={
               <button
@@ -434,7 +520,7 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
               }}
               autoComplete="new-password"
               error={confirmError}
-              disabled={loading}
+              disabled={isBusy}
               required
               endAdornment={
                 <button
@@ -478,7 +564,7 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
               type="submit"
               variant="primary"
               loading={loading}
-              disabled={isCoolingDown}
+              disabled={oauthLoading || isCoolingDown}
               className="w-full min-w-[164px] tabular-nums sm:w-auto"
             >
               {isCoolingDown

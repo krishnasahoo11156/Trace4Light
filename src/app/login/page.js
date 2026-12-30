@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata = {
   title: "Sign in — Trace4Light",
-  description: "Sign in or create a Trace4Light account with email and password.",
+  description:
+    "Sign in or create a Trace4Light account with email and password or GitHub.",
 };
 
 export default async function LoginPage({ searchParams }) {
@@ -20,6 +21,8 @@ export default async function LoginPage({ searchParams }) {
   }
 
   const resolvedParams = await searchParams;
+  const initialError =
+    typeof resolvedParams?.error === "string" ? resolvedParams.error : "";
   const nextPath =
     typeof resolvedParams?.next === "string" ? resolvedParams.next : "/dashboard";
 
@@ -46,11 +49,11 @@ export default async function LoginPage({ searchParams }) {
           </p>
         </div>
 
-        <LoginForm nextPath={nextPath} />
+        <LoginForm initialError={initialError} nextPath={nextPath} />
       </div>
 
       <footer className="border-t border-sand pt-[20px] text-[14px] text-stone">
-        Trace4Light · Email &amp; password sign-in
+        Trace4Light · Email &amp; GitHub sign-in
       </footer>
     </main>
   );
