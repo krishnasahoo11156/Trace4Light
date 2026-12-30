@@ -19,7 +19,6 @@ export async function proxy(request) {
       },
       setAll(cookiesToSet) {
         cookiesToSet.forEach(({ name, value }) => {
-          request.cookies.set(name);
           request.cookies.set(name, value);
         });
         supabaseResponse = NextResponse.next({ request });

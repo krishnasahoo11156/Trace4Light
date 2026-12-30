@@ -50,7 +50,7 @@ export default async function HomePage() {
           subtitle={
             isSignedIn
               ? "You are signed in and ready to inspect your sites and visitor trails."
-              : "Sign in with an email magic link to add your Vercel sites and view your dashboard."
+              : "Sign in with your email and password to add your Vercel sites and view your dashboard."
           }
         >
           <div className="flex flex-wrap items-center gap-[12px]">
