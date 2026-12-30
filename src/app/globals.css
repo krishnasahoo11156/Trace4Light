@@ -1,0 +1,108 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-newsreader), ui-serif, Georgia, serif;
+}
+
+@theme {
+  --color-cream: #F7F2E8;
+  --color-paper: #FFFCF6;
+  --color-sand: #E6DDCC;
+  --color-ink: #26221C;
+  --color-stone: #6E665A;
+  --color-terracotta: #B4532F;
+  --color-terracotta-hover: #9B4323;
+  --color-deep-terracotta: #A84C2A;
+  --color-sage: #4F6B4A;
+
+  --radius-control: 8px;
+  --radius-panel: 14px;
+
+  --shadow-floating: 0 12px 32px -8px rgba(38, 34, 28, 0.16), 0 4px 12px -2px rgba(38, 34, 28, 0.08);
+}
+
+:root {
+  color-scheme: light;
+
+  /* Trace4Light design tokens */
+  --t4l-cream: #F7F2E8;
+  --t4l-paper: #FFFCF6;
+  --t4l-sand: #E6DDCC;
+  --t4l-ink: #26221C;
+  --t4l-stone: #6E665A;
+  --t4l-terracotta: #B4532F;
+  --t4l-terracotta-hover: #9B4323;
+  --t4l-deep-terracotta: #A84C2A;
+  --t4l-sage: #4F6B4A;
+
+  /* Type scale (px) */
+  --t4l-text-14: 14px;
+  --t4l-text-16: 16px;
+  --t4l-text-20: 20px;
+  --t4l-text-28: 28px;
+  --t4l-text-44: 44px;
+
+  /* Spacing scale (px) */
+  --t4l-space-4: 4px;
+  --t4l-space-8: 8px;
+  --t4l-space-12: 12px;
+  --t4l-space-16: 16px;
+  --t4l-space-24: 24px;
+  --t4l-space-32: 32px;
+  --t4l-space-48: 48px;
+  --t4l-space-80: 80px;
+
+  /* Radii */
+  --t4l-radius-control: 8px;
+  --t4l-radius-panel: 14px;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--t4l-cream);
+    color: var(--t4l-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    color: var(--t4l-ink);
+    letter-spacing: -0.01em;
+  }
+
+  a {
+    color: var(--t4l-deep-terracotta);
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    color: var(--t4l-terracotta-hover);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--t4l-deep-terracotta);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

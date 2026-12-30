@@ -8,9 +8,9 @@ Warm, quiet, light theme only. The one memorable element is "the trail": a visit
 ## Colors
 - Cream #F7F2E8: page
 - Paper #FFFCF6: panels, button text
-- Sand #E6DDCC: dividers
+- Sand #E6DDCC: decorative dividers
 - Ink #26221C: text
-- Stone #6E665A: secondary text
+- Stone #6E665A: secondary text, input borders
 - Terracotta #B4532F: logo, large accents, button fill
 - Deep terracotta #A84C2A: links and small text on cream
 - Sage #4F6B4A: live status
