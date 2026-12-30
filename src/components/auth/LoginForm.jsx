@@ -206,6 +206,14 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
             const code = String(error.code || "").toLowerCase();
             const message = String(error.message || "").toLowerCase();
             if (
+              code === "email_provider_disabled" ||
+              message.includes("email logins are disabled") ||
+              message.includes("email signups are disabled")
+            ) {
+              setServerError(
+                "Email sign-in is currently disabled in Supabase settings."
+              );
+            } else if (
               code === "email_not_confirmed" ||
               message.includes("email not confirmed")
             ) {
@@ -241,6 +249,21 @@ export default function LoginForm({ nextPath = "/dashboard" }) {
           const code = String(error.code || "").toLowerCase();
           const message = String(error.message || "").toLowerCase();
           if (
+            code === "email_provider_disabled" ||
+            message.includes("email logins are disabled") ||
+            message.includes("email signups are disabled")
+          ) {
+            setServerError(
+              "Email sign-ups are disabled because the Email provider is turned off in Supabase."
+            );
+          } else if (
+            code === "signup_disabled" ||
+            message.includes("signups not allowed")
+          ) {
+            setServerError(
+              "New account sign-ups are currently disabled in Supabase settings."
+            );
+          } else if (
             code === "user_already_exists" ||
             message.includes("already registered") ||
             message.includes("already exists")
