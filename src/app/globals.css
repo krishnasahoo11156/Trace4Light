@@ -288,6 +288,27 @@
   transition-timing-function: ease-out;
 }
 
+/* Modal dialog: 200ms ease-out open and close on transform and opacity */
+.t4l-dialog-backdrop {
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+
+.t4l-dialog-backdrop[data-visible="true"] {
+  opacity: 1;
+}
+
+.t4l-dialog-panel {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: transform 200ms ease-out, opacity 200ms ease-out;
+}
+
+.t4l-dialog-panel[data-visible="true"] {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -318,6 +339,17 @@
 
   .t4l-drawer-panel[data-phase="closing"] {
     transform: translateX(100%);
+  }
+
+  .t4l-dialog-backdrop,
+  .t4l-dialog-panel {
+    transition-duration: 0ms !important;
+  }
+
+  .t4l-dialog-backdrop[data-phase="opening"],
+  .t4l-dialog-panel[data-phase="opening"] {
+    opacity: 1;
+    transform: translateY(0);
   }
 
   .t4l-btn:hover,

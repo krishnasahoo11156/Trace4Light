@@ -724,3 +724,28 @@ export function getVisitorDetail(visitorId, siteId = "all") {
   );
   return found ? normalizeVisitorRecord(found) : null;
 }
+
+export function buildSampleSnippet(siteId) {
+  return `<script defer src="https://YOUR-T4L-URL/t4l.js" data-site="${siteId}"></script>`;
+}
+
+export function getSitesData() {
+  return SAMPLE_SITES.map((site) => {
+    const visitsForSite = getAllNormalizedVisits(site.id);
+    const todayVisits = visitsForSite.filter(
+      (visit) => visit.startedAt.slice(0, 10) === TODAY_DATE
+    );
+    const liveVisitors = new Set(
+      visitsForSite.filter((visit) => visit.isLive).map((v) => v.visitorId)
+    ).size;
+    const latestVisit = visitsForSite[0] || null;
+
+    return {
+      ...site,
+      visitsToday: todayVisits.length,
+      liveVisitors,
+      lastEventAt: latestVisit ? latestVisit.lastActivityAt : null,
+      snippet: buildSampleSnippet(site.id),
+    };
+  });
+}

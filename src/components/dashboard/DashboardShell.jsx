@@ -8,7 +8,7 @@ import Logo from "@/components/Logo";
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", prefetch: true },
   { href: "/dashboard/visitors", label: "Visitors", prefetch: true },
-  { href: "/dashboard/sites", label: "Sites", prefetch: false },
+  { href: "/dashboard/sites", label: "Sites", prefetch: true },
 ];
 
 /**
