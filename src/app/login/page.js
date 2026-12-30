@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 export const metadata = {
   title: "Sign in — Trace4Light",
   description:
-    "Sign in or create a Trace4Light account with email and password or GitHub.",
+    "Sign in or create a Trace4Light account with Google, GitHub, or email and password.",
 };
 
 export default async function LoginPage({ searchParams }) {
@@ -53,7 +53,7 @@ export default async function LoginPage({ searchParams }) {
       </div>
 
       <footer className="border-t border-sand pt-[20px] text-[14px] text-stone">
-        Trace4Light · Email &amp; GitHub sign-in
+        Trace4Light · Google, GitHub &amp; email sign-in
       </footer>
     </main>
   );

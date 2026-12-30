@@ -59,16 +59,16 @@ function isRateLimitError(error) {
 
 function mapInitialCallbackError(initialError) {
   if (initialError === "oauth_cancelled") {
-    return "GitHub sign-in was cancelled. You can try again below.";
+    return "Sign-in was cancelled. You can try again below.";
   }
   if (initialError === "oauth_failed") {
-    return "Could not complete GitHub sign-in. Please try again.";
+    return "Could not complete sign-in. Please try again.";
   }
   return "";
 }
 
 /**
- * Email + password and GitHub OAuth Sign in / Create account form using Supabase Auth.
+ * Email + password, GitHub, and Google OAuth Sign in / Create account form.
  */
 export default function LoginForm({ initialError = "", nextPath = "/dashboard" }) {
   const router = useRouter();
@@ -89,7 +89,7 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
   const [infoNotice, setInfoNotice] = useState("");
 
   const [loading, setLoading] = useState(false);
-  const [oauthLoading, setOauthLoading] = useState(false);
+  const [oauthProvider, setOauthProvider] = useState(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   const inFlightRef = useRef(false);
@@ -98,7 +98,7 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
   const confirmRef = useRef(null);
 
   const isCoolingDown = cooldownSeconds > 0;
-  const isBusy = loading || oauthLoading;
+  const isBusy = loading || Boolean(oauthProvider);
   const isSignUp = mode === "signup";
   const modeIndex = isSignUp ? 1 : 0;
 
@@ -176,15 +176,16 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
     return trimmedEmail;
   }
 
-  async function handleGitHubSignIn() {
+  async function handleOAuthSignIn(provider) {
     if (inFlightRef.current || isBusy || isCoolingDown) {
       return;
     }
 
+    const providerLabel = provider === "google" ? "Google" : "GitHub";
     setServerError("");
     setInfoNotice("");
     inFlightRef.current = true;
-    setOauthLoading(true);
+    setOauthProvider(provider);
 
     try {
       const supabase = createClient();
@@ -192,7 +193,7 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
       const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
 
       const { error } = await supabase.auth.signInWithOAuth({
-        provider: "github",
+        provider,
         options: {
           redirectTo,
         },
@@ -200,7 +201,7 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
 
       if (error) {
         inFlightRef.current = false;
-        setOauthLoading(false);
+        setOauthProvider(null);
 
         if (isRateLimitError(error)) {
           setServerError("Too many attempts. Please wait and try again.");
@@ -210,12 +211,14 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
             "Couldn't connect. Check your internet and try again."
           );
         } else {
-          setServerError("Could not start GitHub sign-in. Please try again.");
+          setServerError(
+            `Could not start ${providerLabel} sign-in. Please try again.`
+          );
         }
       }
     } catch {
       inFlightRef.current = false;
-      setOauthLoading(false);
+      setOauthProvider(null);
       setServerError("Couldn't connect. Check your internet and try again.");
     }
   }
@@ -378,8 +381,8 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
       title={isSignUp ? "Create account" : "Sign in"}
       subtitle={
         isSignUp
-          ? "Create an account with GitHub or your email and a password."
-          : "Sign in with GitHub or your email and password."
+          ? "Create an account with Google, GitHub, or your email and a password."
+          : "Sign in with Google, GitHub, or your email and password."
       }
     >
       <div className="flex flex-col gap-[20px]">
@@ -413,25 +416,61 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
           })}
         </div>
 
-        <Button
-          type="button"
-          variant="secondary"
-          loading={oauthLoading}
-          disabled={loading || isCoolingDown}
-          onClick={handleGitHubSignIn}
-          className="w-full"
-        >
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-            aria-hidden="true"
+        <div className="flex flex-col gap-[10px]">
+          <Button
+            type="button"
+            variant="secondary"
+            loading={oauthProvider === "google"}
+            disabled={loading || oauthProvider === "github" || isCoolingDown}
+            onClick={() => handleOAuthSignIn("google")}
+            className="w-full"
           >
-            <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z" />
-          </svg>
-          <span>Continue with GitHub</span>
-        </Button>
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+            >
+              <path
+                fill="#4285F4"
+                d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+              />
+              <path
+                fill="#34A853"
+                d="M12 24c3.3 0 6.08-1.09 8.11-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.23 1.18-3.25 0-6.01-2.2-6.99-5.15H1.01v3.14C3.05 21.2 7.21 24 12 24Z"
+              />
+              <path
+                fill="#FBBC05"
+                d="M5.01 14.02A7.18 7.18 0 0 1 4.62 12c0-.7.13-1.38.39-2.02V6.84H1.01A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.01 5.16l4-3.14Z"
+              />
+              <path
+                fill="#EA4335"
+                d="M12 4.83c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.01 6.84l4 3.14C5.99 7.03 8.75 4.83 12 4.83Z"
+              />
+            </svg>
+            <span>Continue with Google</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            loading={oauthProvider === "github"}
+            disabled={loading || oauthProvider === "google" || isCoolingDown}
+            onClick={() => handleOAuthSignIn("github")}
+            className="w-full"
+          >
+            <svg
+              width="18"
+              height="18"
+              viewBox="0 0 24 24"
+              fill="currentColor"
+              aria-hidden="true"
+            >
+              <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0 0 22 12.017C22 6.484 17.522 2 12 2z" />
+            </svg>
+            <span>Continue with GitHub</span>
+          </Button>
+        </div>
 
         <div className="flex items-center gap-[12px]" aria-hidden="true">
           <span className="h-[1px] flex-1 bg-sand" />
@@ -564,7 +603,7 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
               type="submit"
               variant="primary"
               loading={loading}
-              disabled={oauthLoading || isCoolingDown}
+              disabled={Boolean(oauthProvider) || isCoolingDown}
               className="w-full min-w-[164px] tabular-nums sm:w-auto"
             >
               {isCoolingDown
