@@ -33,13 +33,19 @@ export default function HomePage() {
         >
           <div className="flex flex-wrap items-center gap-[12px]">
             <Link
-              href="/styleguide"
+              href="/dashboard"
               className="t4l-btn t4l-btn-primary inline-flex min-h-[44px] items-center justify-center rounded-control px-[16px] py-[10px] text-[16px] font-medium no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+            >
+              Open /dashboard
+            </Link>
+            <Link
+              href="/styleguide"
+              className="t4l-btn t4l-btn-secondary inline-flex min-h-[44px] items-center justify-center rounded-control px-[16px] py-[10px] text-[16px] font-medium no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
             >
               Open /styleguide
             </Link>
             <span className="text-[14px] text-stone">
-              Auth, database, and tracking script are not enabled yet.
+              Sample data only — auth, database, and tracking script are not enabled yet.
             </span>
           </div>
         </Panel>
