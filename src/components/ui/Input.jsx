@@ -32,6 +32,7 @@ export default function Input({
 
       <input
         id={inputId}
+        suppressHydrationWarning
         aria-invalid={error ? "true" : undefined}
         aria-describedby={describedBy}
         className={`t4l-input min-h-[44px] w-full rounded-control bg-paper px-[12px] py-[10px] font-sans text-[16px] leading-[1.4] text-ink placeholder:text-stone/75 disabled:cursor-not-allowed disabled:opacity-60 ${inputClassName}`}

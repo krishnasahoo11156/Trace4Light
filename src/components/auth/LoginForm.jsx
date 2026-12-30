@@ -1,10 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Panel from "@/components/ui/Panel";
 import { createClient } from "@/lib/supabase/client";
+
+const COOLDOWN_SECONDS = 60;
 
 function sanitizeNextPath(rawNext) {
   if (!rawNext || typeof rawNext !== "string") {
@@ -16,8 +18,38 @@ function sanitizeNextPath(rawNext) {
   return rawNext;
 }
 
+function formatAuthError(error) {
+  const status = error?.status;
+  const code = String(error?.code || "").toLowerCase();
+  const message = String(error?.message || "").toLowerCase();
+
+  if (
+    status === 429 ||
+    code.includes("rate_limit") ||
+    message.includes("rate limit") ||
+    message.includes("too many")
+  ) {
+    return "Too many emails requested. Please try again later.";
+  }
+
+  if (
+    code.includes("invalid_email") ||
+    message.includes("invalid email") ||
+    message.includes("unable to validate email")
+  ) {
+    return "Enter a valid email address.";
+  }
+
+  if (message.includes("network") || message.includes("fetch")) {
+    return "Could not reach the sign-in service. Check your connection and try again.";
+  }
+
+  return "Could not send the sign-in link right now. Please try again.";
+}
+
 /**
- * Magic-link sign-up / sign-in form using Supabase Auth.
+ * Magic-link sign-up / sign-in form using Supabase Auth with friendly errors
+ * and a persistent 60-second resend cooldown.
  */
 export default function LoginForm({ initialError = "", nextPath = "/dashboard" }) {
   const [email, setEmail] = useState("");
@@ -28,10 +60,67 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
       : ""
   );
   const [sentToEmail, setSentToEmail] = useState("");
+  const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [loading, setLoading] = useState(false);
+
+  const isCoolingDown = cooldownSeconds > 0;
+
+  useEffect(() => {
+    if (!isCoolingDown) {
+      return undefined;
+    }
+
+    const timer = setInterval(() => {
+      setCooldownSeconds((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [isCoolingDown]);
+
+  async function sendMagicLink(targetEmail) {
+    if (cooldownSeconds > 0 || loading) {
+      return false;
+    }
+
+    setServerError("");
+    setLoading(true);
+
+    try {
+      const supabase = createClient();
+      const safeNext = sanitizeNextPath(nextPath);
+      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+
+      const { error } = await supabase.auth.signInWithOtp({
+        email: targetEmail,
+        options: {
+          emailRedirectTo: redirectTo,
+        },
+      });
+
+      if (error) {
+        setServerError(formatAuthError(error));
+        return false;
+      }
+
+      setSentToEmail(targetEmail);
+      setCooldownSeconds(COOLDOWN_SECONDS);
+      return true;
+    } catch {
+      setServerError(
+        "Could not send the sign-in link right now. Please try again."
+      );
+      return false;
+    } finally {
+      setLoading(false);
+    }
+  }
 
   async function handleSubmit(event) {
     event.preventDefault();
+    if (isCoolingDown || loading) {
+      return;
+    }
+
     const trimmed = email.trim();
     setServerError("");
 
@@ -46,30 +135,7 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
     }
 
     setFieldError("");
-    setLoading(true);
-
-    try {
-      const supabase = createClient();
-      const safeNext = sanitizeNextPath(nextPath);
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
-
-      const { error } = await supabase.auth.signInWithOtp({
-        email: trimmed,
-        options: {
-          emailRedirectTo: redirectTo,
-        },
-      });
-
-      if (error) {
-        setServerError(error.message || "Could not send magic link.");
-      } else {
-        setSentToEmail(trimmed);
-      }
-    } catch {
-      setServerError("Something went wrong sending the magic link. Try again.");
-    } finally {
-      setLoading(false);
-    }
+    await sendMagicLink(trimmed);
   }
 
   if (sentToEmail) {
@@ -85,21 +151,41 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
             to Trace4Light. New accounts are created automatically.
           </p>
 
+          {serverError ? (
+            <p
+              role="alert"
+              className="text-[14px] leading-[1.45] text-deep-terracotta"
+            >
+              {serverError}
+            </p>
+          ) : null}
+
           <hr className="border-sand" />
 
           <div className="flex flex-wrap items-center justify-between gap-[12px]">
-            <span className="text-[14px] text-stone">
-              Wrong email or need another link?
-            </span>
             <Button
-              variant="secondary"
+              variant="ghost"
               size="sm"
+              disabled={loading}
               onClick={() => {
                 setSentToEmail("");
                 setServerError("");
               }}
             >
               Use another email
+            </Button>
+
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={loading}
+              disabled={isCoolingDown}
+              onClick={() => sendMagicLink(sentToEmail)}
+              className="min-w-[152px] tabular-nums"
+            >
+              {isCoolingDown
+                ? `Resend in ${cooldownSeconds}s`
+                : "Resend magic link"}
             </Button>
           </div>
         </div>
@@ -145,8 +231,16 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
           <span className="text-[14px] text-stone">
             No password required.
           </span>
-          <Button type="submit" variant="primary" loading={loading}>
-            Send magic link
+          <Button
+            type="submit"
+            variant="primary"
+            loading={loading}
+            disabled={isCoolingDown}
+            className="min-w-[164px] tabular-nums"
+          >
+            {isCoolingDown
+              ? `Wait ${cooldownSeconds}s`
+              : "Send magic link"}
           </Button>
         </div>
       </form>
