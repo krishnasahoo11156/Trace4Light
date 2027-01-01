@@ -3,6 +3,10 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import vm from "node:vm";
+import {
+  buildAgentSetupPrompt,
+  buildTrackingSnippet,
+} from "../src/lib/analytics.js";
 import { handleCollectPost } from "../src/lib/collectHandler.js";
 
 /**
@@ -826,4 +830,25 @@ test("public/t4l.js handles SPA navigation, #section changes, hidden tabs, and b
   fallbackSim.triggerVisibility("hidden");
   assert.equal(fallbackSim.sentFetches.length, 2);
   assert.equal(fallbackSim.sentFetches[1].payload.type, "heartbeat");
+});
+
+test("buildTrackingSnippet and buildAgentSetupPrompt target the production origin and cover CSP & page layouts", () => {
+  const snippet = buildTrackingSnippet(SITE_A, "https://trace4-light.vercel.app/");
+  assert.equal(
+    snippet,
+    `<script defer src="https://trace4-light.vercel.app/t4l.js" data-site="${SITE_A}"></script>`
+  );
+
+  const prompt = buildAgentSetupPrompt({
+    siteId: SITE_A,
+    domain: "itzmekrishna.vercel.app",
+    origin: "https://trace4-light.vercel.app/",
+  });
+  assert.ok(prompt.includes(snippet));
+  assert.ok(prompt.includes("itzmekrishna.vercel.app"));
+  assert.ok(prompt.includes("script-src"));
+  assert.ok(prompt.includes("connect-src"));
+  assert.ok(prompt.includes("https://trace4-light.vercel.app"));
+  assert.ok(prompt.includes("multi-page static HTML"));
+  assert.ok(prompt.includes("Next.js App Router"));
 });

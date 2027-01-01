@@ -8,6 +8,7 @@ import Input from "@/components/ui/Input";
 import Panel from "@/components/ui/Panel";
 import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import {
+  buildAgentSetupPrompt,
   buildTrackingSnippet,
   formatRelativeTime,
   formatUtcDateTime,
@@ -109,9 +110,9 @@ export default function SitesClient({
   const [deleteError, setDeleteError] = useState("");
   const [deleteLoading, setDeleteLoading] = useState(false);
 
-  // Snippet copy feedback
-  const [copiedSiteId, setCopiedSiteId] = useState(null);
-  const [copyErrorBySite, setCopyErrorBySite] = useState({});
+  // Copy feedback keyed by action (e.g. "snippet:<id>" or "prompt:<id>")
+  const [copiedKey, setCopiedKey] = useState(null);
+  const [copyErrorByKey, setCopyErrorByKey] = useState({});
 
   const addNameInputRef = useRef(null);
   const renameInputRef = useRef(null);
@@ -271,13 +272,13 @@ export default function SitesClient({
     }
   }
 
-  async function handleCopySnippet(siteId, snippet) {
-    setCopyErrorBySite((prev) => {
-      if (!prev[siteId]) {
+  async function handleCopyText(copyKey, text, fallbackMessage) {
+    setCopyErrorByKey((prev) => {
+      if (!prev[copyKey]) {
         return prev;
       }
       const next = { ...prev };
-      delete next[siteId];
+      delete next[copyKey];
       return next;
     });
 
@@ -290,21 +291,20 @@ export default function SitesClient({
         throw new Error("Clipboard API unavailable");
       }
 
-      await navigator.clipboard.writeText(snippet);
+      await navigator.clipboard.writeText(text);
 
-      if (copyTimersRef.current[siteId]) {
-        clearTimeout(copyTimersRef.current[siteId]);
+      if (copyTimersRef.current[copyKey]) {
+        clearTimeout(copyTimersRef.current[copyKey]);
       }
 
-      setCopiedSiteId(siteId);
-      copyTimersRef.current[siteId] = setTimeout(() => {
-        setCopiedSiteId((current) => (current === siteId ? null : current));
+      setCopiedKey(copyKey);
+      copyTimersRef.current[copyKey] = setTimeout(() => {
+        setCopiedKey((current) => (current === copyKey ? null : current));
       }, 2000);
     } catch {
-      setCopyErrorBySite((prev) => ({
+      setCopyErrorByKey((prev) => ({
         ...prev,
-        [siteId]:
-          "Could not copy snippet automatically. Select and copy it manually.",
+        [copyKey]: fallbackMessage,
       }));
     }
   }
@@ -391,8 +391,17 @@ export default function SitesClient({
           {sites.map((site) => {
             const isConnected = site.status === "connected";
             const snippet = buildTrackingSnippet(site.id, appOrigin);
-            const isCopied = copiedSiteId === site.id;
-            const copyError = copyErrorBySite[site.id];
+            const agentPrompt = buildAgentSetupPrompt({
+              siteId: site.id,
+              domain: site.domain,
+              origin: appOrigin,
+            });
+            const snippetCopyKey = `snippet:${site.id}`;
+            const promptCopyKey = `prompt:${site.id}`;
+            const isSnippetCopied = copiedKey === snippetCopyKey;
+            const isPromptCopied = copiedKey === promptCopyKey;
+            const snippetCopyError = copyErrorByKey[snippetCopyKey];
+            const promptCopyError = copyErrorByKey[promptCopyKey];
 
             return (
               <Panel
@@ -464,20 +473,70 @@ export default function SitesClient({
                       <Button
                         variant="secondary"
                         size="sm"
-                        onClick={() => handleCopySnippet(site.id, snippet)}
+                        onClick={() =>
+                          handleCopyText(
+                            snippetCopyKey,
+                            snippet,
+                            "Could not copy snippet automatically. Select and copy it manually."
+                          )
+                        }
                         aria-label={`Copy tracking snippet for ${site.name}`}
                         className="min-w-[88px] shrink-0 self-start sm:self-center"
                       >
-                        {isCopied ? "Copied" : "Copy"}
+                        {isSnippetCopied ? "Copied" : "Copy"}
                       </Button>
                     </div>
 
-                    {copyError ? (
+                    {snippetCopyError ? (
                       <p
                         role="alert"
                         className="text-[14px] text-deep-terracotta"
                       >
-                        {copyError}
+                        {snippetCopyError}
+                      </p>
+                    ) : null}
+                  </div>
+
+                  <div className="flex flex-col gap-[10px]">
+                    <div className="flex flex-wrap items-center justify-between gap-[8px]">
+                      <span className="text-[14px] font-medium text-ink">
+                        Setup prompt for your coding agent
+                      </span>
+                      <span className="text-[14px] text-stone">
+                        Handles single/multi-page sites &amp; CSP safely
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-[12px] rounded-control bg-cream p-[12px]">
+                      <pre className="max-h-[180px] min-w-0 overflow-auto whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.5] text-ink">
+                        <code>{agentPrompt}</code>
+                      </pre>
+
+                      <div className="flex flex-wrap items-center justify-end gap-[12px]">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() =>
+                            handleCopyText(
+                              promptCopyKey,
+                              agentPrompt,
+                              "Could not copy prompt automatically. Select and copy it manually."
+                            )
+                          }
+                          aria-label={`Copy setup prompt for ${site.name}`}
+                          className="min-w-[116px]"
+                        >
+                          {isPromptCopied ? "Copied" : "Copy prompt"}
+                        </Button>
+                      </div>
+                    </div>
+
+                    {promptCopyError ? (
+                      <p
+                        role="alert"
+                        className="text-[14px] text-deep-terracotta"
+                      >
+                        {promptCopyError}
                       </p>
                     ) : null}
                   </div>

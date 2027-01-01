@@ -17,6 +17,12 @@ async function getAppOrigin() {
     return configured.trim().replace(/\/+$/, "");
   }
 
+  // On Vercel, prefer the public production domain over protected preview/team URLs.
+  const vercelProdUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (vercelProdUrl && vercelProdUrl.trim()) {
+    return `https://${vercelProdUrl.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "")}`;
+  }
+
   const headerStore = await headers();
   const host =
     headerStore.get("x-forwarded-host") || headerStore.get("host") || "";

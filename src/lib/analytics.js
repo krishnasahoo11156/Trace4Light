@@ -8,6 +8,38 @@ export function buildTrackingSnippet(siteId, origin = "") {
   return `<script defer src="${src}" data-site="${siteId}"></script>`;
 }
 
+export function buildAgentSetupPrompt({ siteId, domain, origin = "" }) {
+  const cleanOrigin = String(origin || "").replace(/\/+$/, "");
+  const scriptSrc = cleanOrigin ? `${cleanOrigin}/t4l.js` : "/t4l.js";
+  const collectOrigin = cleanOrigin || "YOUR_TRACE4LIGHT_APP_URL";
+  const snippet = `<script defer src="${scriptSrc}" data-site="${siteId}"></script>`;
+
+  return [
+    `Add Trace4Light analytics to this website (${domain}) cleanly without weakening existing security.`,
+    ``,
+    `1. Install the tracking script on every public page (once per page, no duplicates):`,
+    `   - Detect whether this repo is a single-page app (index.html), Next.js App Router (app/layout.*), Next.js Pages Router (pages/_document.* or _app.*), Astro/framework layout, or multi-page static HTML (*.html across root and subdirectories).`,
+    `   - For plain HTML / multi-page HTML sites, add inside <head> (or before </body>) of EVERY HTML page:`,
+    `     ${snippet}`,
+    `   - For Next.js App Router, use next/script with strategy="afterInteractive" in the root layout (or plain <script defer ...> in <head>):`,
+    `     <Script src="${scriptSrc}" data-site="${siteId}" strategy="afterInteractive" />`,
+    ``,
+    `2. Check and safely update security policies only if present:`,
+    `   - Search for Content-Security-Policy (in vercel.json, next.config.*, middleware/proxy, server config, or <meta http-equiv="Content-Security-Policy"> tags in HTML files).`,
+    `   - If no CSP exists, do not add one or change existing security headers.`,
+    `   - If a CSP exists, allow ONLY ${collectOrigin} in:`,
+    `     * script-src (and script-src-elem if explicitly defined)`,
+    `     * connect-src (and default-src only if script-src or connect-src is missing)`,
+    `   - Never weaken CSP by adding 'unsafe-inline', 'unsafe-eval', or wildcards (*).`,
+    `   - Keep existing X-Frame-Options, Referrer-Policy, HSTS, and Permissions-Policy intact. If Cross-Origin-Embedder-Policy: require-corp is enabled and blocks loading the external script, report it before relaxing it.`,
+    ``,
+    `3. Verify:`,
+    `   - Confirm the deployed hostname matches "${domain}".`,
+    `   - Check there are no console/CSP errors and that ${scriptSrc} loads with 200 and POST ${collectOrigin}/api/collect returns 202.`,
+    `   - Commit and deploy the changes.`,
+  ].join("\n");
+}
+
 export function isTimestampLive(isoString, nowMs = Date.now()) {
   if (!isoString) {
     return false;
