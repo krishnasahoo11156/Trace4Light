@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import Button from "@/components/ui/Button";
 import Dialog from "@/components/ui/Dialog";
@@ -73,15 +73,29 @@ function validateSiteForm(rawName, rawDomain, existingSites) {
   };
 }
 
+function FixedWidthCopyLabel({ defaultText, copiedText, isCopied }) {
+  return (
+    <span className="inline-grid place-items-center">
+      <span className="col-start-1 row-start-1 invisible" aria-hidden="true">
+        {defaultText}
+      </span>
+      <span className="col-start-1 row-start-1">
+        {isCopied ? copiedText : defaultText}
+      </span>
+    </span>
+  );
+}
+
 /**
  * Sites client view reading and writing real sites in Supabase (create, rename,
- * and delete with confirmation), while enforcing DB rules via RLS + grants.
+ * and delete with confirmation), with compact collapsible setup cards.
  */
 export default function SitesClient({
   initialSites = [],
   queryError = null,
   appOrigin = "",
 }) {
+  const baseId = useId();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -89,6 +103,8 @@ export default function SitesClient({
 
   const [sites, setSites] = useState(initialSites);
   const [statusBanner, setStatusBanner] = useState("");
+  const [expandedSiteIds, setExpandedSiteIds] = useState(() => new Set());
+  const [openMenuSiteId, setOpenMenuSiteId] = useState(null);
 
   // Add site dialog state
   const [addOpen, setAddOpen] = useState(false);
@@ -117,6 +133,8 @@ export default function SitesClient({
   const addNameInputRef = useRef(null);
   const renameInputRef = useRef(null);
   const copyTimersRef = useRef({});
+  const menuTriggerRefs = useRef({});
+  const menuPanelRefs = useRef({});
 
   useEffect(() => {
     const timers = copyTimersRef.current;
@@ -124,6 +142,42 @@ export default function SitesClient({
       Object.values(timers).forEach((timerId) => clearTimeout(timerId));
     };
   }, []);
+
+  useEffect(() => {
+    if (!openMenuSiteId) {
+      return undefined;
+    }
+
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        const trigger = menuTriggerRefs.current[openMenuSiteId];
+        setOpenMenuSiteId(null);
+        trigger?.focus();
+      }
+    }
+
+    function handlePointerDown(event) {
+      const target = event.target;
+      const menuEl = menuPanelRefs.current[openMenuSiteId];
+      const triggerEl = menuTriggerRefs.current[openMenuSiteId];
+      if (
+        menuEl &&
+        !menuEl.contains(target) &&
+        triggerEl &&
+        !triggerEl.contains(target)
+      ) {
+        setOpenMenuSiteId(null);
+      }
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [openMenuSiteId]);
 
   function clearPreviewState() {
     const params = new URLSearchParams(searchParams.toString());
@@ -134,7 +188,20 @@ export default function SitesClient({
     });
   }
 
+  function toggleSetup(siteId) {
+    setExpandedSiteIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(siteId)) {
+        next.delete(siteId);
+      } else {
+        next.add(siteId);
+      }
+      return next;
+    });
+  }
+
   function openAddDialog() {
+    setOpenMenuSiteId(null);
     setSiteName("");
     setSiteDomain("");
     setNameError("");
@@ -177,6 +244,11 @@ export default function SitesClient({
       }
 
       setSites((prev) => [data, ...prev]);
+      setExpandedSiteIds((prev) => {
+        const next = new Set(prev);
+        next.add(data.id);
+        return next;
+      });
       setStatusBanner(`Added ${data.name} (${data.domain}) as Waiting.`);
       setAddOpen(false);
       router.refresh();
@@ -188,6 +260,7 @@ export default function SitesClient({
   }
 
   function openRenameDialog(site) {
+    setOpenMenuSiteId(null);
     setRenameTarget(site);
     setRenameValue(site.name);
     setRenameError("");
@@ -237,6 +310,7 @@ export default function SitesClient({
   }
 
   function openDeleteDialog(site) {
+    setOpenMenuSiteId(null);
     setDeleteTarget(site);
     setDeleteError("");
   }
@@ -262,6 +336,14 @@ export default function SitesClient({
 
       const deletedName = deleteTarget.name;
       setSites((prev) => prev.filter((site) => site.id !== deleteTarget.id));
+      setExpandedSiteIds((prev) => {
+        if (!prev.has(deleteTarget.id)) {
+          return prev;
+        }
+        const next = new Set(prev);
+        next.delete(deleteTarget.id);
+        return next;
+      });
       setStatusBanner(`Deleted ${deletedName}.`);
       setDeleteTarget(null);
       router.refresh();
@@ -387,9 +469,14 @@ export default function SitesClient({
           }}
         />
       ) : (
-        <div className="flex flex-col gap-[20px]">
+        <div className="flex flex-col gap-[16px]">
           {sites.map((site) => {
             const isConnected = site.status === "connected";
+            const isExpanded = expandedSiteIds.has(site.id);
+            const isMenuOpen = openMenuSiteId === site.id;
+            const setupPanelId = `${baseId}-setup-${site.id}`;
+            const menuId = `${baseId}-menu-${site.id}`;
+
             const snippet = buildTrackingSnippet(site.id, appOrigin);
             const agentPrompt = buildAgentSetupPrompt({
               siteId: site.id,
@@ -402,143 +489,212 @@ export default function SitesClient({
             const isPromptCopied = copiedKey === promptCopyKey;
             const snippetCopyError = copyErrorByKey[snippetCopyKey];
             const promptCopyError = copyErrorByKey[promptCopyKey];
+            const copyError = promptCopyError || snippetCopyError;
 
             return (
-              <Panel
-                key={site.id}
-                className="t4l-fade-180"
-                title={site.name}
-                subtitle={site.domain}
-                action={
-                  <div className="flex flex-wrap items-center gap-[8px]">
-                    <span
-                      className={`inline-flex items-center gap-[8px] rounded-control bg-cream px-[12px] py-[6px] text-[14px] font-medium ${
-                        isConnected ? "text-sage" : "text-stone"
-                      }`}
-                    >
-                      <span
-                        className={`h-[8px] w-[8px] rounded-full ${
-                          isConnected ? "bg-sage" : "bg-stone"
-                        }`}
-                        aria-hidden="true"
-                      />
-                      {isConnected ? "Connected" : "Waiting"}
-                    </span>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openRenameDialog(site)}
-                    >
-                      Rename
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openDeleteDialog(site)}
-                    >
-                      Delete
-                    </Button>
-                  </div>
-                }
-              >
+              <Panel key={site.id} className="t4l-fade-180">
                 <div className="flex flex-col gap-[16px]">
-                  <div className="flex flex-wrap items-center justify-between gap-[12px] text-[14px]">
-                    <span className="text-stone">
-                      Last event:{" "}
-                      <strong className="font-medium text-ink">
-                        {site.last_event_at
-                          ? `${formatRelativeTime(site.last_event_at)} (${formatUtcDateTime(site.last_event_at)})`
-                          : "No events yet"}
-                      </strong>
-                    </span>
-                  </div>
-
-                  <hr className="border-sand" />
-
-                  <div className="flex flex-col gap-[10px]">
-                    <div className="flex flex-wrap items-center justify-between gap-[8px]">
-                      <span className="text-[14px] font-medium text-ink">
-                        Tracking snippet
-                      </span>
-                      <span className="text-[14px] text-stone">
-                        Paste inside your site&apos;s &lt;head&gt;
-                      </span>
+                  {/* Top summary row */}
+                  <div className="relative flex items-start justify-between gap-[12px]">
+                    <div className="flex min-w-0 flex-1 flex-col gap-[4px]">
+                      <h2 className="font-heading text-[20px] font-normal leading-[1.25] text-ink">
+                        {site.name}
+                      </h2>
+                      <p className="break-words text-[14px] leading-[1.45] text-stone">
+                        <span>{site.domain}</span>
+                        <span aria-hidden="true"> · </span>
+                        <span
+                          title={
+                            site.last_event_at
+                              ? formatUtcDateTime(site.last_event_at)
+                              : "No events received yet"
+                          }
+                        >
+                          Last event{" "}
+                          {site.last_event_at
+                            ? formatRelativeTime(site.last_event_at)
+                            : "No events yet"}
+                        </span>
+                      </p>
                     </div>
 
-                    <div className="flex flex-col gap-[12px] rounded-control bg-cream p-[12px] sm:flex-row sm:items-center sm:justify-between">
-                      <pre className="min-w-0 flex-1 overflow-x-auto font-mono text-[13px] leading-[1.5] text-ink">
-                        <code>{snippet}</code>
-                      </pre>
+                    <div className="flex shrink-0 items-center gap-[4px]">
+                      <span
+                        className={`inline-flex items-center gap-[6px] rounded-control bg-cream px-[10px] py-[6px] text-[14px] font-medium ${
+                          isConnected ? "text-sage" : "text-stone"
+                        }`}
+                      >
+                        <span
+                          className={`h-[8px] w-[8px] rounded-full ${
+                            isConnected ? "bg-sage" : "bg-stone"
+                          }`}
+                          aria-hidden="true"
+                        />
+                        {isConnected ? "Connected" : "Waiting"}
+                      </span>
 
-                      <Button
-                        variant="secondary"
-                        size="sm"
+                      <button
+                        ref={(el) => {
+                          menuTriggerRefs.current[site.id] = el;
+                        }}
+                        type="button"
+                        aria-haspopup="menu"
+                        aria-expanded={isMenuOpen}
+                        aria-controls={isMenuOpen ? menuId : undefined}
+                        aria-label={`More actions for ${site.name}`}
                         onClick={() =>
-                          handleCopyText(
-                            snippetCopyKey,
-                            snippet,
-                            "Could not copy snippet automatically. Select and copy it manually."
+                          setOpenMenuSiteId((prev) =>
+                            prev === site.id ? null : site.id
                           )
                         }
-                        aria-label={`Copy tracking snippet for ${site.name}`}
-                        className="min-w-[88px] shrink-0 self-start sm:self-center"
+                        className="t4l-hover-tint inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-control text-stone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
                       >
-                        {isSnippetCopied ? "Copied" : "Copy"}
-                      </Button>
+                        <span
+                          aria-hidden="true"
+                          className="text-[18px] leading-none tracking-[0.06em]"
+                        >
+                          ···
+                        </span>
+                      </button>
                     </div>
 
-                    {snippetCopyError ? (
-                      <p
-                        role="alert"
-                        className="text-[14px] text-deep-terracotta"
+                    {isMenuOpen ? (
+                      <div
+                        ref={(el) => {
+                          menuPanelRefs.current[site.id] = el;
+                        }}
+                        id={menuId}
+                        role="menu"
+                        aria-label={`Actions for ${site.name}`}
+                        className="absolute top-[48px] right-0 z-30 w-[160px] rounded-panel bg-paper p-[6px] shadow-[var(--shadow-floating)]"
                       >
-                        {snippetCopyError}
-                      </p>
+                        <div className="flex flex-col divide-y divide-sand">
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => openRenameDialog(site)}
+                            className="t4l-hover-tint flex min-h-[44px] w-full cursor-pointer items-center rounded-control px-[12px] text-left text-[14px] font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+                          >
+                            Rename
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => openDeleteDialog(site)}
+                            className="t4l-hover-tint flex min-h-[44px] w-full cursor-pointer items-center rounded-control px-[12px] text-left text-[14px] font-medium text-deep-terracotta focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
                     ) : null}
                   </div>
 
-                  <div className="flex flex-col gap-[10px]">
-                    <div className="flex flex-wrap items-center justify-between gap-[8px]">
-                      <span className="text-[14px] font-medium text-ink">
-                        Setup prompt for your coding agent
-                      </span>
-                      <span className="text-[14px] text-stone">
-                        Handles single/multi-page sites &amp; CSP safely
-                      </span>
-                    </div>
+                  {/* Primary action row */}
+                  <div className="flex flex-wrap items-center gap-[8px]">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() =>
+                        handleCopyText(
+                          promptCopyKey,
+                          agentPrompt,
+                          "Could not copy prompt automatically. Expand setup and copy it manually."
+                        )
+                      }
+                      aria-label={`Copy setup prompt for ${site.name}`}
+                    >
+                      <FixedWidthCopyLabel
+                        defaultText="Copy prompt"
+                        copiedText="Copied"
+                        isCopied={isPromptCopied}
+                      />
+                    </Button>
 
-                    <div className="flex flex-col gap-[12px] rounded-control bg-cream p-[12px]">
-                      <pre className="max-h-[180px] min-w-0 overflow-auto whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.5] text-ink">
-                        <code>{agentPrompt}</code>
-                      </pre>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={() =>
+                        handleCopyText(
+                          snippetCopyKey,
+                          snippet,
+                          "Could not copy script automatically. Expand setup and copy it manually."
+                        )
+                      }
+                      aria-label={`Copy tracking script for ${site.name}`}
+                    >
+                      <FixedWidthCopyLabel
+                        defaultText="Copy script"
+                        copiedText="Copied"
+                        isCopied={isSnippetCopied}
+                      />
+                    </Button>
 
-                      <div className="flex flex-wrap items-center justify-end gap-[12px]">
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() =>
-                            handleCopyText(
-                              promptCopyKey,
-                              agentPrompt,
-                              "Could not copy prompt automatically. Select and copy it manually."
-                            )
-                          }
-                          aria-label={`Copy setup prompt for ${site.name}`}
-                          className="min-w-[116px]"
-                        >
-                          {isPromptCopied ? "Copied" : "Copy prompt"}
-                        </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-expanded={isExpanded}
+                      aria-controls={setupPanelId}
+                      onClick={() => toggleSetup(site.id)}
+                    >
+                      <span>{isExpanded ? "Hide setup" : "View setup"}</span>
+                      <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 18 18"
+                        fill="none"
+                        aria-hidden="true"
+                        className={`shrink-0 transition-transform duration-[220ms] ease-out ${
+                          isExpanded ? "rotate-180" : "rotate-0"
+                        }`}
+                      >
+                        <path
+                          d="M4.5 6.75L9 11.25l4.5-4.5"
+                          stroke="currentColor"
+                          strokeWidth="1.75"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        />
+                      </svg>
+                    </Button>
+                  </div>
+
+                  {copyError ? (
+                    <p
+                      role="alert"
+                      className="text-[14px] text-deep-terracotta"
+                    >
+                      {copyError}
+                    </p>
+                  ) : null}
+
+                  {/* Collapsible setup section */}
+                  <div
+                    id={setupPanelId}
+                    data-expanded={isExpanded ? "true" : "false"}
+                    aria-hidden={!isExpanded}
+                    className="t4l-collapse-220"
+                  >
+                    <div className="t4l-collapse-inner">
+                      <div className="flex flex-col gap-[12px] border-t border-sand pt-[16px]">
+                        <p className="text-[14px] leading-[1.45] text-stone">
+                          Paste the script inside &lt;head&gt;, or give the
+                          prompt to your coding agent.
+                        </p>
+
+                        <div className="rounded-control bg-cream p-[12px]">
+                          <pre className="whitespace-pre-wrap break-all font-mono text-[13px] leading-[1.5] text-ink">
+                            <code>{snippet}</code>
+                          </pre>
+                        </div>
+
+                        <div className="rounded-control bg-cream p-[12px]">
+                          <pre className="whitespace-pre-wrap break-words font-mono text-[13px] leading-[1.5] text-ink">
+                            <code>{agentPrompt}</code>
+                          </pre>
+                        </div>
                       </div>
                     </div>
-
-                    {promptCopyError ? (
-                      <p
-                        role="alert"
-                        className="text-[14px] text-deep-terracotta"
-                      >
-                        {promptCopyError}
-                      </p>
-                    ) : null}
                   </div>
                 </div>
               </Panel>

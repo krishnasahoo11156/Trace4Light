@@ -193,6 +193,23 @@
   visibility: visible;
 }
 
+.t4l-collapse-220 {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    grid-template-rows 220ms ease-out,
+    opacity 220ms ease-out,
+    visibility 220ms ease-out;
+}
+
+.t4l-collapse-220[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
 .t4l-collapse-inner {
   overflow: hidden;
   min-height: 0;
