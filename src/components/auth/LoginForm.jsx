@@ -406,9 +406,8 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
                 aria-selected={active}
                 disabled={isBusy}
                 onClick={() => switchMode(item.key)}
-                className={`relative z-10 min-h-[44px] cursor-pointer rounded-control px-[12px] text-center text-[14px] font-medium transition-colors duration-[180ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta disabled:cursor-not-allowed ${
-                  active ? "text-ink" : "text-stone hover:text-ink"
-                }`}
+                className={`relative z-10 min-h-[44px] cursor-pointer rounded-control px-[12px] text-center text-[14px] font-medium transition-colors duration-[180ms] ease-out focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta disabled:cursor-not-allowed ${active ? "text-ink" : "text-stone hover:text-ink"
+                  }`}
               >
                 {item.label}
               </button>
