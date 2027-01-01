@@ -22,8 +22,12 @@ export default async function HomePage() {
   const ctaLabel = isSignedIn ? "Go to dashboard" : "Sign in";
 
   return (
-    <div className="min-h-dvh">
-      <main className="t4l-page-shell mx-auto flex min-h-dvh w-full max-w-[960px] flex-col justify-between">
+    <div className="relative min-h-dvh overflow-x-clip">
+      <div aria-hidden="true" className="t4l-hero-bg t4l-backdrop-fade">
+        <div className="t4l-hero-bg-art" />
+      </div>
+
+      <main className="t4l-page-shell relative z-10 mx-auto flex min-h-dvh w-full max-w-[960px] flex-col justify-between">
         <header className="flex flex-wrap items-center justify-between gap-[16px] border-b border-sand pb-[24px]">
           <Logo href="/" size="md" />
           <Link

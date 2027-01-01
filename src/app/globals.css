@@ -425,6 +425,45 @@
   animation: t4lGeminiGlow 5.2s linear infinite;
 }
 
+.t4l-hero-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background-color: var(--t4l-cream);
+}
+
+/* Left-edge background artwork: keep original 16:9 proportions via vertical scaling
+   (auto 100%) anchored top-left, then feather past the artwork margin (~13.3% width)
+   into the global Cream canvas so every desktop width renders cleanly without stretching or clipping. */
+.t4l-hero-bg-art {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30dvh;
+  background-image: url("/images/landing-bg.jpg");
+  background-repeat: no-repeat;
+  background-size: auto 100%;
+  background-position: left top;
+  opacity: 0.24;
+  -webkit-mask-image: linear-gradient(to right, #000 78%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 78%, transparent 100%);
+}
+
+@media (min-width: 768px) {
+  .t4l-hero-bg-art {
+    opacity: 0.36;
+  }
+}
+
+@media (min-width: 1280px) and (min-aspect-ratio: 7/5) {
+  .t4l-hero-bg-art {
+    opacity: 0.94;
+  }
+}
+
 .t4l-rise-in {
   animation: t4lRiseIn 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--t4l-delay, 0ms) both;
 }
