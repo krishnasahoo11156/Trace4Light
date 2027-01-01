@@ -246,6 +246,193 @@
   transition: transform 220ms ease-out;
 }
 
+/* Landing page entrance & repeating gemini-svg logo animation (5.2s cycle) */
+@keyframes t4lRiseIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes t4lBackdropFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes t4lGeminiGroupFade {
+  0%,
+  89% {
+    opacity: 1;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes t4lGeminiMainDraw {
+  0%,
+  3% {
+    stroke-dashoffset: 1000;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.2, 1);
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes t4lGeminiStemDraw {
+  0%,
+  22% {
+    stroke-dashoffset: 1000;
+    animation-timing-function: cubic-bezier(0.37, 0, 0.2, 1);
+  }
+  50%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes t4lGeminiDotOpacity {
+  0% {
+    opacity: 0;
+  }
+  4%,
+  89% {
+    opacity: 1;
+  }
+  96%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes t4lGeminiGlow {
+  0%,
+  49.5% {
+    opacity: 0;
+    transform: scale(1);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  56% {
+    opacity: 0.28;
+    transform: scale(1.65);
+  }
+  71%,
+  100% {
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@keyframes t4lGeminiDotMove {
+  0% {
+    transform: translate(79px, 62.5px);
+  }
+  3% {
+    transform: translate(79px, 62.5px);
+  }
+  5.94% {
+    transform: translate(77.77px, 62.5px);
+  }
+  8.88% {
+    transform: translate(73.26px, 62.5px);
+  }
+  11.81% {
+    transform: translate(63.87px, 62.5px);
+  }
+  14.75% {
+    transform: translate(48.47px, 62.5px);
+  }
+  17.69% {
+    transform: translate(29.81px, 62.5px);
+  }
+  18.81% {
+    transform: translate(23px, 62.5px);
+  }
+  20.63% {
+    transform: translate(29.83px, 55.32px);
+  }
+  23.56% {
+    transform: translate(38.78px, 45.92px);
+  }
+  26.5% {
+    transform: translate(45.52px, 38.84px);
+  }
+  29.44% {
+    transform: translate(50.59px, 33.51px);
+  }
+  32.38% {
+    transform: translate(54.41px, 29.5px);
+  }
+  35.31% {
+    transform: translate(57.27px, 26.5px);
+  }
+  38.25% {
+    transform: translate(59.36px, 24.3px);
+  }
+  41.19% {
+    transform: translate(60.83px, 22.75px);
+  }
+  44.13% {
+    transform: translate(61.8px, 21.74px);
+  }
+  47.06% {
+    transform: translate(62.33px, 21.18px);
+  }
+  50%,
+  100% {
+    transform: translate(62.5px, 21px);
+  }
+}
+
+.t4l-gemini-group {
+  animation: t4lGeminiGroupFade 5.2s linear infinite;
+}
+
+.t4l-gemini-main {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: t4lGeminiMainDraw 5.2s linear infinite;
+}
+
+.t4l-gemini-stem {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: t4lGeminiStemDraw 5.2s linear infinite;
+}
+
+.t4l-gemini-dot-wrap {
+  animation: t4lGeminiDotOpacity 5.2s linear infinite;
+}
+
+.t4l-gemini-dot {
+  animation: t4lGeminiDotMove 5.2s linear infinite;
+}
+
+.t4l-gemini-glow {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: t4lGeminiGlow 5.2s linear infinite;
+}
+
+.t4l-rise-in {
+  animation: t4lRiseIn 620ms cubic-bezier(0.22, 1, 0.36, 1) var(--t4l-delay, 0ms) both;
+}
+
+.t4l-backdrop-fade {
+  animation: t4lBackdropFade 900ms ease-out 120ms both;
+}
+
 .t4l-chart-dot {
   transition: r 180ms ease-out;
 }
@@ -378,5 +565,29 @@
   .t4l-chart-out,
   .t4l-fade-180 {
     animation-duration: 0.01ms !important;
+  }
+
+  .t4l-rise-in,
+  .t4l-backdrop-fade,
+  .t4l-gemini-group,
+  .t4l-gemini-dot-wrap {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .t4l-gemini-main,
+  .t4l-gemini-stem {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+
+  .t4l-gemini-dot {
+    animation: none !important;
+    transform: translate(62.5px, 21px) !important;
+  }
+
+  .t4l-gemini-glow {
+    display: none !important;
   }
 }

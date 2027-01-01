@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100%" height="100%" role="img" aria-label="Trace4Light Logo">
+  <title>Trace4Light</title>
+  <style>
+    /* Geometry &amp; original brand colours */
+    .t4l-stroke {
+      fill: none;
+      stroke: #26221C;
+      stroke-width: 7.4;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /*
+      Exact path length for:
+      M 62.5 79.0  -&gt; V 21.0 (length = 58.0)
+      L 23.0 62.5  -&gt; diagonal (dx=-39.5, dy=41.5 -&gt; length ≈ 57.29)
+      H 79.0       -&gt; horizontal crossbar (length = 56.0)
+      Total pathLength normalized to 1000 for crisp, browser-consistent easing.
+    */
+    .t4l-draw {
+      stroke-dasharray: 1000;
+      stroke-dashoffset: 1000;
+      animation: t4l-ink-draw 2.45s cubic-bezier(0.37, 0, 0.2, 1) 0.15s forwards;
+    }
+
+    /* Terracotta visitor dot */
+    .t4l-dot {
+      fill: #B4532F;
+    }
+
+    /* Subtle warm glow that appears once the dot settles, then fades naturally */
+    .t4l-glow {
+      fill: #B4532F;
+      opacity: 0;
+      transform-origin: 62.5px 21.0px;
+      animation: t4l-settle-glow 1.1s cubic-bezier(0.22, 1, 0.36, 1) 2.58s forwards;
+    }
+
+    /* Initial dot fade-in before movement begins */
+    .t4l-dot-group {
+      opacity: 0;
+      animation: t4l-dot-appear 0.22s ease-out 0.0s forwards;
+    }
+
+    @keyframes t4l-dot-appear {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes t4l-ink-draw {
+      from { stroke-dashoffset: 1000; }
+      to   { stroke-dashoffset: 0; }
+    }
+
+    @keyframes t4l-settle-glow {
+      0%   { opacity: 0;    transform: scale(1); }
+      30%  { opacity: 0.28; transform: scale(1.65); }
+      100% { opacity: 0;    transform: scale(2.1); }
+    }
+
+    /* Reduced-motion static fallback: displays exact completed logo immediately */
+    @media (prefers-reduced-motion: reduce) {
+      .t4l-draw {
+        stroke-dashoffset: 0 !important;
+        animation: none !important;
+      }
+      .t4l-dot-group {
+        opacity: 1 !important;
+        animation: none !important;
+      }
+      .t4l-glow {
+        display: none !important;
+      }
+    }
+  </style>
+
+  
+
+  
+  <defs>
+    
+    <path id="t4l-path-draw" d="M 62.5 79.0 L 62.5 21.0 L 23.0 62.5 L 79.0 62.5" pathLength="1000" />
+
+    
+    <path id="t4l-dot-route" d="M 79.0 62.5 L 23.0 62.5 L 62.5 21.0" pathLength="1000" />
+  </defs>
+
+  
+  <path class="t4l-stroke" d="M 62.5 79.0 L 62.5 21.0" pathLength="1000" style="
+          stroke-dasharray: 1000;
+          stroke-dashoffset: 1000;
+          animation: t4l-ink-draw 1.45s cubic-bezier(0.37, 0, 0.2, 1) 1.15s forwards;
+        " />
+
+  
+  <path class="t4l-stroke t4l-draw" d="M 79.0 62.5 L 23.0 62.5 L 62.5 21.0" pathLength="1000" />
+
+  
+  <circle class="t4l-glow" cx="62.5" cy="21.0" r="9.4" />
+
+  
+  <g class="t4l-dot-group">
+    <circle class="t4l-dot" cx="0" cy="0" r="9.4">
+      
+      <animateMotion dur="2.45s" begin="0.15s" fill="freeze" calcMode="spline" keyTimes="0; 1" keySplines="0.37 0 0.2 1">
+        <mpath href="#t4l-dot-route" />
+      </animateMotion>
+    </circle>
+  </g>
+</svg>
