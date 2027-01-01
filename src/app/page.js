@@ -38,7 +38,7 @@ export default async function HomePage() {
           </Link>
         </header>
 
-        <section className="my-[clamp(32px,6vw,64px)] grid grid-cols-1 items-center gap-[32px] md:grid-cols-[1.15fr_0.85fr] md:gap-[48px]">
+        <section className="my-[clamp(32px,6vw,64px)] grid grid-cols-1 items-center gap-[32px] md:grid-cols-[1.1fr_0.9fr] md:gap-[48px]">
           <div className="flex flex-col items-start gap-[16px]">
             <h1
               style={{ "--t4l-delay": "80ms" }}
@@ -67,10 +67,10 @@ export default async function HomePage() {
           {/* Gallery stage giving generous space to the repeating logo animation */}
           <div
             style={{ "--t4l-delay": "220ms" }}
-            className="t4l-rise-in mx-auto flex w-full max-w-[280px] items-center justify-center md:max-w-[340px]"
+            className="t4l-rise-in mx-auto flex w-full max-w-[300px] items-center justify-center sm:max-w-[340px] md:max-w-[380px]"
           >
-            <div className="flex aspect-square w-full items-center justify-center p-[32px] sm:p-[44px]">
-              <GeminiLogoAnimation className="h-[168px] w-[168px] sm:h-[200px] sm:w-[200px] md:h-[220px] md:w-[220px]" />
+            <div className="flex aspect-square w-full items-center justify-center">
+              <GeminiLogoAnimation className="h-[240px] w-[240px] sm:h-[290px] sm:w-[290px] md:h-[340px] md:w-[340px]" />
             </div>
           </div>
         </section>
