@@ -512,26 +512,31 @@
   from {
     transform: rotate(0deg);
   }
+
   to {
     transform: rotate(360deg);
   }
 }
 
 @keyframes t4lAuthFloatSlow {
+
   0%,
   100% {
     transform: translateY(0px);
   }
+
   50% {
     transform: translateY(-10px);
   }
 }
 
 @keyframes t4lAuthGroupCycle {
+
   0%,
   88% {
     opacity: 1;
   }
+
   96%,
   100% {
     opacity: 0;
@@ -539,10 +544,12 @@
 }
 
 @keyframes t4lAuthTrailDraw {
+
   0%,
   6% {
     stroke-dashoffset: 1000;
   }
+
   52%,
   100% {
     stroke-dashoffset: 0;
@@ -550,10 +557,12 @@
 }
 
 @keyframes t4lAuthSageDraw {
+
   0%,
   26% {
     stroke-dashoffset: 1000;
   }
+
   66%,
   100% {
     stroke-dashoffset: 0;
@@ -561,94 +570,122 @@
 }
 
 @keyframes t4lAuthTraveler {
+
   0%,
   6.00% {
-    transform: translate(68px, 298px);
+    transform: translate(32px, 208px);
   }
+
   7.92% {
-    transform: translate(84.67px, 295.47px);
+    transform: translate(49.97px, 206.42px);
   }
+
   9.83% {
-    transform: translate(100.25px, 289.71px);
+    transform: translate(66.25px, 202.81px);
   }
+
   11.75% {
-    transform: translate(114.83px, 280.82px);
+    transform: translate(83.01px, 196.65px);
   }
+
   13.67% {
-    transform: translate(127.23px, 270.38px);
+    transform: translate(98.36px, 188.77px);
   }
+
   15.58% {
-    transform: translate(138.74px, 258.58px);
+    transform: translate(113.51px, 179.06px);
   }
+
   17.50% {
-    transform: translate(149.79px, 246px);
+    transform: translate(128px, 168.5px);
   }
+
   19.42% {
-    transform: translate(160.8px, 233.22px);
+    transform: translate(141.49px, 158.25px);
   }
+
   21.33% {
-    transform: translate(172.2px, 220.85px);
+    transform: translate(156.04px, 147.63px);
   }
+
   23.25% {
-    transform: translate(184.42px, 209.46px);
+    transform: translate(170.43px, 138.33px);
   }
+
   25.17% {
-    transform: translate(197.89px, 199.65px);
+    transform: translate(185.86px, 130.21px);
   }
+
   27.08% {
-    transform: translate(213.03px, 192.01px);
+    transform: translate(202.74px, 123.75px);
   }
+
   29.00% {
-    transform: translate(229.12px, 187.24px);
+    transform: translate(220.27px, 119.57px);
   }
+
   30.92% {
-    transform: translate(245.56px, 181.52px);
+    transform: translate(236.45px, 115.57px);
   }
+
   32.83% {
-    transform: translate(260.26px, 173.74px);
+    transform: translate(253.29px, 109.66px);
   }
+
   34.75% {
-    transform: translate(273.65px, 164.36px);
+    transform: translate(269.81px, 102.14px);
   }
+
   36.67% {
-    transform: translate(286.17px, 153.82px);
+    transform: translate(284.59px, 94.21px);
   }
+
   38.58% {
-    transform: translate(298.96px, 141.92px);
+    transform: translate(299.79px, 85.3px);
   }
+
   40.50% {
-    transform: translate(311.05px, 130.46px);
+    transform: translate(315px, 76.24px);
   }
+
   42.42% {
-    transform: translate(323.59px, 119.24px);
+    transform: translate(330.68px, 67.45px);
   }
+
   44.33% {
-    transform: translate(336.21px, 109.32px);
+    transform: translate(346.34px, 59.73px);
   }
+
   46.25% {
-    transform: translate(350.89px, 99.89px);
+    transform: translate(362.18px, 53.29px);
   }
+
   48.17% {
-    transform: translate(365.26px, 92.88px);
+    transform: translate(379.44px, 47.94px);
   }
+
   50.08% {
-    transform: translate(381.29px, 87.42px);
+    transform: translate(397.18px, 44.14px);
   }
+
   52.00%,
   100% {
-    transform: translate(398px, 84px);
+    transform: translate(414px, 42px);
   }
 }
 
 @keyframes t4lAuthTravelerOpacity {
+
   0%,
   2% {
     opacity: 0;
   }
+
   6%,
   54% {
     opacity: 1;
   }
+
   62%,
   100% {
     opacity: 0;
@@ -656,11 +693,13 @@
 }
 
 @keyframes t4lAuthStop1 {
+
   0%,
   4% {
     opacity: 0;
     transform: scale(0.7);
   }
+
   7%,
   100% {
     opacity: 1;
@@ -669,11 +708,13 @@
 }
 
 @keyframes t4lAuthStop2 {
+
   0%,
   27% {
     opacity: 0;
     transform: scale(0.7);
   }
+
   30%,
   100% {
     opacity: 1;
@@ -682,11 +723,13 @@
 }
 
 @keyframes t4lAuthStop3 {
+
   0%,
   39% {
     opacity: 0;
     transform: scale(0.7);
   }
+
   42%,
   100% {
     opacity: 1;
@@ -695,11 +738,13 @@
 }
 
 @keyframes t4lAuthStop4 {
+
   0%,
   50.5% {
     opacity: 0;
     transform: scale(0.6);
   }
+
   54%,
   100% {
     opacity: 1;
@@ -708,15 +753,18 @@
 }
 
 @keyframes t4lAuthRipple1 {
+
   0%,
   5.5% {
     opacity: 0;
     transform: scale(0.9);
   }
+
   8% {
     opacity: 0.34;
     transform: scale(1.2);
   }
+
   18%,
   100% {
     opacity: 0;
@@ -725,15 +773,18 @@
 }
 
 @keyframes t4lAuthRipple2 {
+
   0%,
   28% {
     opacity: 0;
     transform: scale(0.9);
   }
+
   31% {
     opacity: 0.36;
     transform: scale(1.2);
   }
+
   41%,
   100% {
     opacity: 0;
@@ -742,15 +793,18 @@
 }
 
 @keyframes t4lAuthRipple3 {
+
   0%,
   40.5% {
     opacity: 0;
     transform: scale(0.9);
   }
+
   43.5% {
     opacity: 0.34;
     transform: scale(1.2);
   }
+
   53.5%,
   100% {
     opacity: 0;
@@ -759,15 +813,18 @@
 }
 
 @keyframes t4lAuthRipple4 {
+
   0%,
   51.5% {
     opacity: 0;
     transform: scale(1);
   }
+
   57% {
     opacity: 0.32;
     transform: scale(1.55);
   }
+
   74%,
   100% {
     opacity: 0;
