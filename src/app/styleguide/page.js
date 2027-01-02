@@ -64,7 +64,7 @@ export default function StyleguidePage() {
       <div className="flex flex-col gap-[32px]">
         <Panel
           title="Brand mark & wordmark"
-          subtitle="Ink mark from public/brand/trace4light-transparent-ink.svg paired with Newsreader on light backgrounds."
+          subtitle="Terracotta tile mark from public/brand/trace4light-tile-terracotta.svg paired with Newsreader on light backgrounds."
         >
           <div className="flex flex-wrap items-center gap-[24px] sm:gap-[32px]">
             <div className="flex flex-col gap-[8px]">

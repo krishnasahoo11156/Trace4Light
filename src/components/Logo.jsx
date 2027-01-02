@@ -8,7 +8,7 @@ const SIZE_MAP = {
 };
 
 /**
- * Trace4Light brand mark and wordmark for light backgrounds.
+ * Trace4Light terracotta tile mark and wordmark for light backgrounds.
  */
 export default function Logo({
   href = "/",
@@ -19,9 +19,9 @@ export default function Logo({
   const dimensions = SIZE_MAP[size] || SIZE_MAP.md;
 
   const content = (
-    <span className={`inline-flex items-center gap-[8px] ${className}`}>
+    <span className={`inline-flex items-center gap-[10px] ${className}`}>
       <Image
-        src="/brand/trace4light-transparent-ink.svg"
+        src="/brand/trace4light-tile-terracotta.svg"
         alt={showWordmark ? "" : "Trace4Light"}
         width={dimensions.icon}
         height={dimensions.icon}
