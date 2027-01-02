@@ -81,22 +81,51 @@ export function formatRelativeTime(isoString, nowMs = Date.now()) {
   return `${diffDays}d ago`;
 }
 
-export function formatUtcDateTime(isoString) {
-  if (!isoString) {
+const IST_OFFSET_MS = 330 * 60 * 1000;
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function toIstShiftedDate(input) {
+  if (input === null || input === undefined || input === "") {
+    return null;
+  }
+  const ms = typeof input === "number" ? input : Date.parse(input);
+  if (Number.isNaN(ms)) {
+    return null;
+  }
+  return new Date(ms + IST_OFFSET_MS);
+}
+
+export function getIstDayKey(input) {
+  const shifted = toIstShiftedDate(input);
+  if (!shifted) {
+    return "";
+  }
+  return shifted.toISOString().slice(0, 10);
+}
+
+export function formatIstDateTime(isoString) {
+  const shifted = toIstShiftedDate(isoString);
+  if (!shifted) {
     return "Unknown";
   }
-  const date = new Date(isoString);
-  if (Number.isNaN(date.getTime())) {
-    return "Unknown";
-  }
-  const month = date.toLocaleString("en-US", {
-    month: "short",
-    timeZone: "UTC",
-  });
-  const day = date.getUTCDate();
-  const hours = String(date.getUTCHours()).padStart(2, "0");
-  const minutes = String(date.getUTCMinutes()).padStart(2, "0");
-  return `${month} ${day}, ${hours}:${minutes} UTC`;
+  const month = SHORT_MONTHS[shifted.getUTCMonth()];
+  const day = shifted.getUTCDate();
+  const hours = String(shifted.getUTCHours()).padStart(2, "0");
+  const minutes = String(shifted.getUTCMinutes()).padStart(2, "0");
+  return `${month} ${day}, ${hours}:${minutes} IST`;
 }
 
 export function displayOrUnknown(value) {
@@ -108,30 +137,33 @@ export function displayOrUnknown(value) {
 }
 
 export function buildTrafficSeries(visits, range, nowMs = Date.now()) {
-  const nowDate = new Date(nowMs);
-  const todayIso = nowDate.toISOString().slice(0, 10);
+  const todayKey = getIstDayKey(nowMs);
 
   if (range === "today") {
     const buckets = [
-      { key: "00", label: "00:00–02:00 UTC", shortLabel: "00h", startHour: 0, endHour: 2, count: 0 },
-      { key: "02", label: "02:00–04:00 UTC", shortLabel: "02h", startHour: 2, endHour: 4, count: 0 },
-      { key: "04", label: "04:00–06:00 UTC", shortLabel: "04h", startHour: 4, endHour: 6, count: 0 },
-      { key: "06", label: "06:00–08:00 UTC", shortLabel: "06h", startHour: 6, endHour: 8, count: 0 },
-      { key: "08", label: "08:00–10:00 UTC", shortLabel: "08h", startHour: 8, endHour: 10, count: 0 },
-      { key: "10", label: "10:00–12:00 UTC", shortLabel: "10h", startHour: 10, endHour: 12, count: 0 },
-      { key: "12", label: "12:00–14:00 UTC", shortLabel: "12h", startHour: 12, endHour: 14, count: 0 },
-      { key: "14", label: "14:00–16:00 UTC", shortLabel: "14h", startHour: 14, endHour: 16, count: 0 },
-      { key: "16", label: "16:00–18:00 UTC", shortLabel: "16h", startHour: 16, endHour: 18, count: 0 },
-      { key: "18", label: "18:00–20:00 UTC", shortLabel: "18h", startHour: 18, endHour: 20, count: 0 },
-      { key: "20", label: "20:00–22:00 UTC", shortLabel: "20h", startHour: 20, endHour: 22, count: 0 },
-      { key: "22", label: "22:00–24:00 UTC", shortLabel: "22h", startHour: 22, endHour: 24, count: 0 },
+      { key: "00", label: "00:00–02:00 IST", shortLabel: "00h", startHour: 0, endHour: 2, count: 0 },
+      { key: "02", label: "02:00–04:00 IST", shortLabel: "02h", startHour: 2, endHour: 4, count: 0 },
+      { key: "04", label: "04:00–06:00 IST", shortLabel: "04h", startHour: 4, endHour: 6, count: 0 },
+      { key: "06", label: "06:00–08:00 IST", shortLabel: "06h", startHour: 6, endHour: 8, count: 0 },
+      { key: "08", label: "08:00–10:00 IST", shortLabel: "08h", startHour: 8, endHour: 10, count: 0 },
+      { key: "10", label: "10:00–12:00 IST", shortLabel: "10h", startHour: 10, endHour: 12, count: 0 },
+      { key: "12", label: "12:00–14:00 IST", shortLabel: "12h", startHour: 12, endHour: 14, count: 0 },
+      { key: "14", label: "14:00–16:00 IST", shortLabel: "14h", startHour: 14, endHour: 16, count: 0 },
+      { key: "16", label: "16:00–18:00 IST", shortLabel: "16h", startHour: 16, endHour: 18, count: 0 },
+      { key: "18", label: "18:00–20:00 IST", shortLabel: "18h", startHour: 18, endHour: 20, count: 0 },
+      { key: "20", label: "20:00–22:00 IST", shortLabel: "20h", startHour: 20, endHour: 22, count: 0 },
+      { key: "22", label: "22:00–24:00 IST", shortLabel: "22h", startHour: 22, endHour: 24, count: 0 },
     ];
 
     for (const visit of visits) {
-      if (!visit.startedAt || visit.startedAt.slice(0, 10) !== todayIso) {
+      if (!visit.startedAt || getIstDayKey(visit.startedAt) !== todayKey) {
         continue;
       }
-      const hour = new Date(visit.startedAt).getUTCHours();
+      const shiftedVisit = toIstShiftedDate(visit.startedAt);
+      if (!shiftedVisit) {
+        continue;
+      }
+      const hour = shiftedVisit.getUTCHours();
       const bucket = buckets.find(
         (item) => hour >= item.startHour && hour < item.endHour
       );
@@ -150,16 +182,13 @@ export function buildTrafficSeries(visits, range, nowMs = Date.now()) {
 
   const totalDays = range === "30d" ? 30 : 7;
   const dayBuckets = [];
-  const baseDate = new Date(nowMs);
+  const baseDate = toIstShiftedDate(nowMs) || new Date(nowMs + IST_OFFSET_MS);
   baseDate.setUTCHours(0, 0, 0, 0);
 
   for (let offset = totalDays - 1; offset >= 0; offset -= 1) {
     const day = new Date(baseDate.getTime() - offset * 86400 * 1000);
     const isoDay = day.toISOString().slice(0, 10);
-    const month = day.toLocaleString("en-US", {
-      month: "short",
-      timeZone: "UTC",
-    });
+    const month = SHORT_MONTHS[day.getUTCMonth()];
     const dateNum = day.getUTCDate();
     dayBuckets.push({
       key: isoDay,
@@ -174,11 +203,8 @@ export function buildTrafficSeries(visits, range, nowMs = Date.now()) {
 
   const bucketByKey = Object.fromEntries(dayBuckets.map((b) => [b.key, b]));
   for (const visit of visits) {
-    if (!visit.startedAt) {
-      continue;
-    }
-    const dayKey = visit.startedAt.slice(0, 10);
-    if (bucketByKey[dayKey]) {
+    const dayKey = getIstDayKey(visit.startedAt);
+    if (dayKey && bucketByKey[dayKey]) {
       bucketByKey[dayKey].count += 1;
     }
   }

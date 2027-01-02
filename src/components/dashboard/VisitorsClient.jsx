@@ -11,8 +11,8 @@ import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import SiteSelector from "@/components/dashboard/SiteSelector";
 import {
   formatDuration,
+  formatIstDateTime,
   formatRelativeTime,
-  formatUtcDateTime,
 } from "@/lib/analytics";
 import { resolveDevPreviewState } from "@/lib/viewState";
 
@@ -45,10 +45,10 @@ function VisitorDrawerBody({ visitor, onClose }) {
   }
 
   const metadataRows = [
-    { label: "First seen", value: formatUtcDateTime(visitor.firstSeen) },
+    { label: "First seen", value: formatIstDateTime(visitor.firstSeen) },
     {
       label: "Last seen",
-      value: `${formatUtcDateTime(visitor.lastSeen)} (${formatRelativeTime(visitor.lastSeen)})`,
+      value: `${formatIstDateTime(visitor.lastSeen)} (${formatRelativeTime(visitor.lastSeen)})`,
     },
     { label: "Location", value: visitor.location },
     { label: "Device", value: visitor.device },
@@ -127,7 +127,7 @@ function VisitorDrawerBody({ visitor, onClose }) {
                     <div className="flex min-w-0 flex-col gap-[2px]">
                       <span className="text-[14px] font-medium text-ink">
                         Visit {visitor.visits.length - visitIndex} ·{" "}
-                        {formatUtcDateTime(visit.startedAt)}
+                        {formatIstDateTime(visit.startedAt)}
                       </span>
                       <span className="text-[14px] text-stone">
                         {visit.pages.length}{" "}

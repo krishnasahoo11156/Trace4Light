@@ -6,6 +6,9 @@ import vm from "node:vm";
 import {
   buildAgentSetupPrompt,
   buildTrackingSnippet,
+  buildTrafficSeries,
+  formatIstDateTime,
+  getIstDayKey,
 } from "../src/lib/analytics.js";
 import { handleCollectPost } from "../src/lib/collectHandler.js";
 
@@ -851,4 +854,28 @@ test("buildTrackingSnippet and buildAgentSetupPrompt target the production origi
   assert.ok(prompt.includes("https://trace4-light.vercel.app"));
   assert.ok(prompt.includes("multi-page static HTML"));
   assert.ok(prompt.includes("Next.js App Router"));
+});
+
+test("analytics timestamps and traffic buckets represent IST (UTC+05:30)", () => {
+  const utcCrossingIso = "2027-01-01T19:30:00.000Z"; // 01:00 IST on Jan 2
+  assert.equal(getIstDayKey(utcCrossingIso), "2027-01-02");
+  assert.equal(formatIstDateTime(utcCrossingIso), "Jan 2, 01:00 IST");
+
+  const nowIstMs = Date.parse("2027-01-02T10:00:00+05:30");
+  const todaySeries = buildTrafficSeries(
+    [{ startedAt: utcCrossingIso }],
+    "today",
+    nowIstMs
+  );
+  const firstBucket = todaySeries.find((b) => b.key === "00");
+  assert.equal(firstBucket?.label, "00:00–02:00 IST");
+  assert.equal(firstBucket?.count, 1);
+
+  const sevenDaySeries = buildTrafficSeries(
+    [{ startedAt: utcCrossingIso }],
+    "7d",
+    nowIstMs
+  );
+  const jan2Bucket = sevenDaySeries.find((b) => b.key === "2027-01-02");
+  assert.equal(jan2Bucket?.count, 1);
 });

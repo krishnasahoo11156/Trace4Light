@@ -1,4 +1,4 @@
-import { buildTrafficSeries, isTimestampLive } from "@/lib/analytics";
+import { buildTrafficSeries, getIstDayKey, isTimestampLive } from "@/lib/analytics";
 
 /**
  * Queries the signed-in user's sites via Supabase RLS.
@@ -55,7 +55,7 @@ export async function fetchOverviewData(supabase, rawSiteId) {
     };
   }
 
-  const thirtyDaysAgoIso = new Date(nowMs - 30 * 86400 * 1000).toISOString();
+  const thirtyDaysAgoIso = new Date(nowMs - 31 * 86400 * 1000).toISOString();
 
   let visitsQuery = supabase
     .from("visits")
@@ -98,9 +98,9 @@ export async function fetchOverviewData(supabase, rawSiteId) {
     lastActivityAt: row.last_activity_at,
   }));
 
-  const todayIso = new Date(nowMs).toISOString().slice(0, 10);
+  const todayKey = getIstDayKey(nowMs);
   const todayVisits = visits.filter(
-    (visit) => visit.startedAt && visit.startedAt.slice(0, 10) === todayIso
+    (visit) => visit.startedAt && getIstDayKey(visit.startedAt) === todayKey
   );
   const todayVisitIds = todayVisits.map((visit) => visit.id);
 

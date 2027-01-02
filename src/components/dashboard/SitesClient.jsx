@@ -10,8 +10,8 @@ import DataStateNotice from "@/components/dashboard/DataStateNotice";
 import {
   buildAgentSetupPrompt,
   buildTrackingSnippet,
+  formatIstDateTime,
   formatRelativeTime,
-  formatUtcDateTime,
 } from "@/lib/analytics";
 import { createClient } from "@/lib/supabase/client";
 import { resolveDevPreviewState } from "@/lib/viewState";
@@ -506,7 +506,7 @@ export default function SitesClient({
                         <span
                           title={
                             site.last_event_at
-                              ? formatUtcDateTime(site.last_event_at)
+                              ? formatIstDateTime(site.last_event_at)
                               : "No events received yet"
                           }
                         >
