@@ -1,6 +1,6 @@
+import Image from "next/image";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import Logo from "@/components/Logo";
 import LoginForm from "@/components/auth/LoginForm";
 import { createClient } from "@/lib/supabase/server";
 
@@ -27,50 +27,96 @@ export default async function LoginPage({ searchParams }) {
     typeof resolvedParams?.next === "string" ? resolvedParams.next : "/dashboard";
 
   return (
-    <div className="min-h-dvh bg-cream">
-      <div className="t4l-page-shell mx-auto flex min-h-dvh w-full max-w-[1080px] flex-col justify-between lg:pt-[28px] lg:pb-[24px]">
-        <header className="flex items-center justify-between gap-[16px] border-b border-sand pb-[16px]">
-          <Logo href="/" size="md" />
-          <Link
-            href="/"
-            className="t4l-hover-tint inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] font-medium text-deep-terracotta no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-deep-terracotta"
+    <div className="flex min-h-dvh items-center justify-center bg-cream px-[16px] py-[clamp(20px,4vw,40px)] sm:px-[24px]">
+      <main
+        style={{ "--t4l-delay": "60ms" }}
+        className="t4l-rise-in grid w-full max-w-[960px] grid-cols-1 overflow-hidden rounded-panel border border-sand bg-paper lg:grid-cols-[0.88fr_1.12fr]"
+      >
+        {/* Terracotta brand pane (top banner on phones, full-height left pane on desktop) */}
+        <section className="relative flex flex-col justify-between gap-[24px] overflow-hidden bg-terracotta p-[24px] text-paper sm:p-[32px] lg:p-[44px]">
+          {/* Quiet concentric architectural linework behind the Terracotta pane */}
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 420 560"
+            fill="none"
+            className="pointer-events-none absolute inset-0 h-full w-full opacity-[0.14]"
+            preserveAspectRatio="xMidYMid slice"
           >
-            Back home
-          </Link>
-        </header>
+            <circle cx="340" cy="490" r="240" stroke="#FFFCF6" strokeWidth="1" />
+            <circle
+              cx="340"
+              cy="490"
+              r="175"
+              stroke="#FFFCF6"
+              strokeWidth="1"
+              strokeDasharray="4 7"
+            />
+            <circle cx="340" cy="490" r="110" stroke="#FFFCF6" strokeWidth="1" />
+            <path
+              d="M -20 430 C 90 415, 160 330, 265 305 C 335 288, 390 235, 445 180"
+              stroke="#FFFCF6"
+              strokeWidth="1.2"
+            />
+            <circle cx="265" cy="305" r="5" fill="#FFFCF6" />
+          </svg>
 
-        <main className="my-auto grid grid-cols-1 items-start gap-[28px] py-[clamp(20px,3vw,32px)] lg:grid-cols-[1.08fr_440px] lg:items-stretch lg:gap-[64px]">
-          <section className="flex flex-col justify-between gap-[20px] lg:pt-[8px]">
-            <div
-              style={{ "--t4l-delay": "60ms" }}
-              className="t4l-rise-in flex flex-col gap-[10px]"
+          <header className="relative z-10 flex items-center justify-between gap-[16px]">
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] items-center gap-[10px] rounded-control text-paper no-underline hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+              aria-label="Trace4Light home"
             >
-              <h1 className="font-heading text-[clamp(28px,4.2vw,42px)] font-normal leading-[1.12] text-ink">
-                Welcome to Trace4Light
-              </h1>
-              <p className="max-w-[44ch] text-[16px] leading-[1.6] text-stone">
-                Track visits across your own Vercel sites with strict
-                per-account isolation.
-              </p>
+              <Image
+                src="/brand/trace4light-tile-cream.svg"
+                alt=""
+                width={28}
+                height={28}
+                unoptimized
+                priority
+                className="shrink-0"
+              />
+              <span className="font-heading text-[24px] font-medium leading-none tracking-[-0.015em] text-paper">
+                Trace4Light
+              </span>
+            </Link>
+
+            <Link
+              href="/"
+              className="inline-flex min-h-[44px] items-center rounded-control px-[12px] text-[14px] font-medium text-paper/90 no-underline transition-colors duration-[180ms] ease-out hover:bg-paper/10 hover:text-paper focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper lg:hidden"
+            >
+              Back home
+            </Link>
+          </header>
+
+          <div className="relative z-10 flex flex-col items-start gap-[16px] lg:my-auto">
+            <h1 className="font-heading text-[clamp(28px,3.2vw,38px)] font-normal leading-[1.14] text-paper">
+              Welcome to Trace4Light
+            </h1>
+            <p className="max-w-[34ch] text-[16px] leading-[1.6] text-paper/90">
+              Quiet, privacy-first analytics for your Vercel sites with strict
+              per-account isolation.
+            </p>
+            <div className="hidden pt-[8px] lg:block">
+              <Link
+                href="/"
+                className="t4l-btn inline-flex min-h-[44px] items-center gap-[8px] rounded-control bg-paper px-[18px] py-[10px] text-[14px] font-medium text-ink no-underline hover:bg-cream hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-paper"
+              >
+                <span aria-hidden="true">&larr;</span>
+                <span>Back home</span>
+              </Link>
             </div>
+          </div>
 
-            <div className="my-auto hidden pt-[12px] lg:block">
-              {/* Place custom login animation here */}
-            </div>
-          </section>
+          <footer className="relative z-10 hidden border-t border-paper/20 pt-[16px] text-[14px] text-paper/85 lg:block">
+            Trace4Light · First-party analytics
+          </footer>
+        </section>
 
-          <section
-            style={{ "--t4l-delay": "100ms" }}
-            className="t4l-rise-in mx-auto w-full max-w-[440px] lg:mx-0"
-          >
-            <LoginForm initialError={initialError} nextPath={nextPath} />
-          </section>
-        </main>
-
-        <footer className="border-t border-sand pt-[16px] text-[14px] text-stone">
-          Trace4Light · Google, GitHub &amp; email sign-in
-        </footer>
-      </div>
+        {/* Paper form pane */}
+        <section className="flex flex-col justify-center bg-paper p-[20px] sm:p-[32px] lg:p-[44px]">
+          <LoginForm initialError={initialError} nextPath={nextPath} embedded />
+        </section>
+      </main>
     </div>
   );
 }
