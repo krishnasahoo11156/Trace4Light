@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import Logo from "@/components/Logo";
-import LoginAmbientStage from "@/components/auth/LoginAmbientStage";
 import LoginForm from "@/components/auth/LoginForm";
 import { createClient } from "@/lib/supabase/server";
 
@@ -55,11 +54,8 @@ export default async function LoginPage({ searchParams }) {
               </p>
             </div>
 
-            <div
-              style={{ "--t4l-delay": "140ms" }}
-              className="t4l-rise-in my-auto hidden pt-[12px] lg:block"
-            >
-              <LoginAmbientStage />
+            <div className="my-auto hidden pt-[12px] lg:block">
+              {/* Place custom login animation here */}
             </div>
           </section>
 
