@@ -85,6 +85,49 @@
       return "";
     }
 
+    function getScreenSize() {
+      try {
+        var scr = window.screen;
+        if (scr && Number(scr.width) > 0 && Number(scr.height) > 0) {
+          return Math.round(scr.width) + "x" + Math.round(scr.height);
+        }
+      } catch (_err) {
+        // Ignore unavailable screen metrics
+      }
+      return "";
+    }
+
+    function getLanguage() {
+      try {
+        var lang =
+          navigator.language ||
+          (Array.isArray(navigator.languages) && navigator.languages[0]) ||
+          "";
+        return String(lang).trim().slice(0, 32);
+      } catch (_err) {
+        // Ignore unavailable language
+      }
+      return "";
+    }
+
+    function getTimezone() {
+      try {
+        if (
+          typeof Intl !== "undefined" &&
+          typeof Intl.DateTimeFormat === "function"
+        ) {
+          return String(
+            Intl.DateTimeFormat().resolvedOptions().timeZone || ""
+          )
+            .trim()
+            .slice(0, 64);
+        }
+      } catch (_err) {
+        // Ignore unavailable timezone
+      }
+      return "";
+    }
+
     function sendFetch(payload) {
       try {
         if (typeof fetch !== "function") {
@@ -125,6 +168,146 @@
     var initialTracked = false;
     var wasHidden = false;
     var flushedForHide = false;
+    var deviceHintsRequested = false;
+    var gpsRequested = false;
+
+    function sendEnrich(details) {
+      try {
+        if (!pageviewId || !details) {
+          return;
+        }
+        var payloadObj = {
+          type: "enrich",
+          siteId: siteId,
+          visitorId: visitorId,
+          pageviewId: pageviewId,
+          seq: 0,
+          path: currentPath || getCurrentPath(),
+          screen: getScreenSize(),
+          language: getLanguage(),
+          timezone: getTimezone(),
+        };
+        if (details.deviceModel) {
+          payloadObj.deviceModel = details.deviceModel;
+        }
+        if (details.platform) {
+          payloadObj.platform = details.platform;
+        }
+        if (details.platformVersion) {
+          payloadObj.platformVersion = details.platformVersion;
+        }
+        if (details.architecture) {
+          payloadObj.architecture = details.architecture;
+        }
+        if (details.gps) {
+          payloadObj.gps = details.gps;
+        }
+        sendFetch(JSON.stringify(payloadObj));
+      } catch (_err) {
+        // Never break host site
+      }
+    }
+
+    function collectDeviceHints() {
+      if (deviceHintsRequested) {
+        return;
+      }
+      deviceHintsRequested = true;
+      try {
+        var uad = navigator && navigator.userAgentData;
+        if (uad && typeof uad.getHighEntropyValues === "function") {
+          Promise.resolve(
+            uad.getHighEntropyValues([
+              "model",
+              "platform",
+              "platformVersion",
+              "architecture",
+            ])
+          )
+            .then(function (hints) {
+              if (!hints || !pageviewId) {
+                return;
+              }
+              var model =
+                typeof hints.model === "string" ? hints.model.trim() : "";
+              var platform =
+                typeof hints.platform === "string" ? hints.platform.trim() : "";
+              var platformVersion =
+                typeof hints.platformVersion === "string"
+                  ? hints.platformVersion.trim()
+                  : "";
+              var architecture =
+                typeof hints.architecture === "string"
+                  ? hints.architecture.trim()
+                  : "";
+              if (model || platformVersion || architecture) {
+                sendEnrich({
+                  deviceModel: model,
+                  platform: platform,
+                  platformVersion: platformVersion,
+                  architecture: architecture,
+                });
+              }
+            })
+            .catch(function () {});
+        }
+      } catch (_err) {
+        // Ignore unsupported userAgentData
+      }
+    }
+
+    function collectGps() {
+      if (gpsRequested) {
+        return;
+      }
+      gpsRequested = true;
+      try {
+        var geo = navigator && navigator.geolocation;
+        if (geo && typeof geo.getCurrentPosition === "function") {
+          geo.getCurrentPosition(
+            function (pos) {
+              try {
+                if (!pos || !pos.coords || !pageviewId) {
+                  return;
+                }
+                var lat = Number(pos.coords.latitude);
+                var lng = Number(pos.coords.longitude);
+                var rawAcc = pos.coords.accuracy;
+                var acc =
+                  rawAcc !== undefined && rawAcc !== null
+                    ? Math.round(Number(rawAcc))
+                    : null;
+                if (
+                  typeof Number.isFinite === "function"
+                    ? Number.isFinite(lat) && Number.isFinite(lng)
+                    : !isNaN(lat) && !isNaN(lng)
+                ) {
+                  sendEnrich({
+                    gps: {
+                      lat: Number(lat.toFixed(6)),
+                      lng: Number(lng.toFixed(6)),
+                      accuracy: acc !== null && !isNaN(acc) && acc >= 0 ? acc : null,
+                    },
+                  });
+                }
+              } catch (_err) {
+                // Ignore geolocation formatting errors
+              }
+            },
+            function () {
+              // Permission denied or unavailable; stay silent
+            },
+            {
+              enableHighAccuracy: true,
+              timeout: 8000,
+              maximumAge: 300000,
+            }
+          );
+        }
+      } catch (_err) {
+        // Ignore unavailable geolocation API
+      }
+    }
 
     function stopTimer() {
       if (heartbeatTimer !== null) {
@@ -183,9 +366,14 @@
         path: currentPath,
         title: (document.title || "").slice(0, 200),
         referrer: getReferrerHost(),
+        screen: getScreenSize(),
+        language: getLanguage(),
+        timezone: getTimezone(),
       });
       sendFetch(payload);
       startTimer();
+      collectDeviceHints();
+      collectGps();
     }
 
     function handleRouteChange() {

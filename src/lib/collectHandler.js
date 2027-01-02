@@ -82,10 +82,128 @@ export function parseGeoLocation(headers) {
   return null;
 }
 
+const ispCache = new Map();
+const ISP_CACHE_TTL_MS = 15 * 60 * 1000;
+const ISP_CACHE_MAX = 500;
+const ISP_TIMEOUT_MS = 1500;
+
+function isPrivateOrInvalidIp(rawIp) {
+  const ip = String(rawIp || "").trim().replace(/^::ffff:/i, "");
+  if (!ip || ip.length > 64 || !/^[0-9a-fA-F:.]+$/.test(ip)) {
+    return true;
+  }
+  if (ip === "::1" || ip === "::" || ip.startsWith("fe80:") || ip.startsWith("fc") || ip.startsWith("fd")) {
+    return true;
+  }
+  const v4Match = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4Match) {
+    const a = Number(v4Match[1]);
+    const b = Number(v4Match[2]);
+    if (a === 127 || a === 10 || a === 0) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+  }
+  return false;
+}
+
+export function extractPublicClientIp(headers) {
+  const candidates = [];
+  const xff = headers.get("x-forwarded-for");
+  if (xff) {
+    for (const part of xff.split(",")) {
+      candidates.push(part.trim());
+    }
+  }
+  const vercelFwd = headers.get("x-vercel-forwarded-for");
+  if (vercelFwd) {
+    for (const part of vercelFwd.split(",")) {
+      candidates.push(part.trim());
+    }
+  }
+  const realIp = headers.get("x-real-ip");
+  if (realIp) {
+    candidates.push(realIp.trim());
+  }
+
+  for (const raw of candidates) {
+    const cleaned = raw.replace(/^::ffff:/i, "");
+    if (!isPrivateOrInvalidIp(cleaned)) {
+      return cleaned;
+    }
+  }
+  return null;
+}
+
+export function formatIspOrg(rawOrg) {
+  if (typeof rawOrg !== "string") {
+    return null;
+  }
+  const trimmed = rawOrg.trim().replace(/\s+/g, " ");
+  if (!trimmed) {
+    return null;
+  }
+  const asnMatch = trimmed.match(/^(AS\d+)\s+(.+)$/i);
+  if (asnMatch) {
+    return `${asnMatch[2].trim()} (${asnMatch[1].toUpperCase()})`.slice(0, 120);
+  }
+  return trimmed.slice(0, 120);
+}
+
+export async function lookupIpIsp(
+  headers,
+  { fetchImpl = globalThis.fetch, ipinfoToken = process.env.IPINFO_TOKEN } = {}
+) {
+  const ip = extractPublicClientIp(headers);
+  if (!ip || typeof fetchImpl !== "function") {
+    return null;
+  }
+
+  const now = Date.now();
+  const cached = ispCache.get(ip);
+  if (cached && now - cached.at < ISP_CACHE_TTL_MS) {
+    return cached.org;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ISP_TIMEOUT_MS);
+
+  try {
+    const cleanToken = typeof ipinfoToken === "string" ? ipinfoToken.trim() : "";
+    const url = cleanToken
+      ? `https://ipinfo.io/${encodeURIComponent(ip)}/json?token=${encodeURIComponent(cleanToken)}`
+      : `https://ipinfo.io/${encodeURIComponent(ip)}/json`;
+
+    const res = await fetchImpl(url, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: controller.signal,
+    });
+    if (!res || !res.ok) {
+      return null;
+    }
+    const data = await res.json();
+    const org = formatIspOrg(data?.org || data?.asn?.name || "");
+    if (ispCache.size >= ISP_CACHE_MAX) {
+      const oldestKey = ispCache.keys().next().value;
+      if (oldestKey) {
+        ispCache.delete(oldestKey);
+      }
+    }
+    ispCache.set(ip, { org, at: now });
+    return org;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function parseUserAgent(rawUa) {
   const ua = String(rawUa || "");
   if (!ua) {
-    return { device: null, browser: null, os: null };
+    return { device: null, browser: null, os: null, deviceModel: null };
   }
 
   let device = "Desktop";
@@ -109,10 +227,24 @@ export function parseUserAgent(rawUa) {
   }
 
   let os = "Other";
+  let deviceModel = null;
+
   if (/iphone|ipad|ipod/i.test(ua)) {
-    os = /ipad/i.test(ua) ? "iPadOS" : "iOS";
+    const isIpad = /ipad/i.test(ua);
+    deviceModel = isIpad ? "iPad" : "iPhone";
+    const iosMatch = ua.match(/OS (\d+)[_.](\d+)/i);
+    const prefix = isIpad ? "iPadOS" : "iOS";
+    os = iosMatch ? `${prefix} ${iosMatch[1]}.${iosMatch[2]}` : prefix;
   } else if (/android/i.test(ua)) {
-    os = "Android";
+    const androidVer = ua.match(/Android\s+(\d+(?:\.\d+)?)/i);
+    os = androidVer ? `Android ${androidVer[1]}` : "Android";
+    const buildModel = ua.match(/Android[^;)]*;\s*([^;)]+?)\s+Build\//i);
+    if (buildModel) {
+      const candidate = buildModel[1].trim();
+      if (candidate && candidate !== "K" && !/^wv$/i.test(candidate)) {
+        deviceModel = candidate.slice(0, 80);
+      }
+    }
   } else if (/windows/i.test(ua)) {
     os = "Windows";
   } else if (/mac os x|macintosh/i.test(ua)) {
@@ -121,7 +253,43 @@ export function parseUserAgent(rawUa) {
     os = "Linux";
   }
 
-  return { device, browser, os };
+  return { device, browser, os, deviceModel };
+}
+
+export function resolveDeviceHints({
+  deviceModel,
+  platform,
+  platformVersion,
+  architecture,
+}) {
+  let cleanModel = null;
+  if (typeof deviceModel === "string") {
+    const trimmed = deviceModel.trim().replace(/\s+/g, " ");
+    if (trimmed && trimmed !== "K" && trimmed.length <= 80) {
+      cleanModel = trimmed;
+    }
+  }
+
+  let refinedOs = null;
+  const plat = typeof platform === "string" ? platform.trim().toLowerCase() : "";
+  const verStr = typeof platformVersion === "string" ? platformVersion.trim() : "";
+  const arch = typeof architecture === "string" ? architecture.trim().toLowerCase() : "";
+  const major = verStr ? Number.parseInt(verStr.split(".")[0], 10) : NaN;
+
+  if (plat === "windows" && Number.isFinite(major)) {
+    refinedOs = major >= 13 ? "Windows 11" : major >= 1 ? "Windows 10" : "Windows";
+  } else if (plat === "macos") {
+    const chipLabel =
+      arch === "arm" ? " (Apple Silicon)" : arch === "x86" ? " (Intel)" : "";
+    refinedOs =
+      Number.isFinite(major) && major > 0
+        ? `macOS ${major}${chipLabel}`
+        : `macOS${chipLabel}`;
+  } else if (plat === "android" && Number.isFinite(major) && major > 0) {
+    refinedOs = `Android ${major}`;
+  }
+
+  return { deviceModel: cleanModel, os: refinedOs };
 }
 
 export function sanitizePath(rawPath) {
@@ -157,13 +325,77 @@ export function sanitizeReferrer(rawReferrer) {
   }
 }
 
+function sanitizeScreenSize(raw) {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const trimmed = raw.trim();
+  return /^\d{2,5}x\d{2,5}$/.test(trimmed) ? trimmed.slice(0, 16) : null;
+}
+
+function sanitizeLanguage(raw) {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const trimmed = raw.trim();
+  return /^[a-zA-Z0-9_-]{2,32}$/.test(trimmed) ? trimmed : null;
+}
+
+function sanitizeTimezone(raw) {
+  if (typeof raw !== "string") {
+    return null;
+  }
+  const trimmed = raw.trim();
+  return /^[a-zA-Z0-9_\/+\- ]{2,64}$/.test(trimmed) ? trimmed : null;
+}
+
+function sanitizeGps(rawGps) {
+  if (!rawGps || typeof rawGps !== "object" || Array.isArray(rawGps)) {
+    return null;
+  }
+  const lat = rawGps.lat;
+  const lng = rawGps.lng;
+  if (
+    typeof lat !== "number" ||
+    typeof lng !== "number" ||
+    !Number.isFinite(lat) ||
+    !Number.isFinite(lng) ||
+    lat < -90 ||
+    lat > 90 ||
+    lng < -180 ||
+    lng > 180
+  ) {
+    return null;
+  }
+
+  let accuracy = null;
+  if (rawGps.accuracy !== undefined && rawGps.accuracy !== null) {
+    if (
+      typeof rawGps.accuracy === "number" &&
+      Number.isFinite(rawGps.accuracy) &&
+      rawGps.accuracy >= 0 &&
+      rawGps.accuracy <= 500000
+    ) {
+      accuracy = Math.round(rawGps.accuracy);
+    } else {
+      return null;
+    }
+  }
+
+  return {
+    lat: Number(lat.toFixed(6)),
+    lng: Number(lng.toFixed(6)),
+    accuracy,
+  };
+}
+
 export function validateCollectPayload(payload) {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
     return { valid: false, error: "Invalid payload." };
   }
 
   const type = payload.type;
-  if (type !== "pageview" && type !== "heartbeat") {
+  if (type !== "pageview" && type !== "heartbeat" && type !== "enrich") {
     return { valid: false, error: "Unsupported event type." };
   }
 
@@ -184,7 +416,7 @@ export function validateCollectPayload(payload) {
     return { valid: false, error: "Invalid pageviewId." };
   }
 
-  const seq = payload.seq;
+  const seq = payload.seq === undefined && type === "enrich" ? 0 : payload.seq;
   if (
     typeof seq !== "number" ||
     !Number.isInteger(seq) ||
@@ -209,6 +441,43 @@ export function validateCollectPayload(payload) {
 
   const referrer = sanitizeReferrer(payload.referrer);
   const resumed = Boolean(payload.resumed);
+  const screenSize = sanitizeScreenSize(payload.screen);
+  const language = sanitizeLanguage(payload.language);
+  const timezone = sanitizeTimezone(payload.timezone);
+
+  const hints = resolveDeviceHints({
+    deviceModel: payload.deviceModel,
+    platform: payload.platform,
+    platformVersion: payload.platformVersion,
+    architecture: payload.architecture,
+  });
+
+  if (payload.gps !== undefined && payload.gps !== null) {
+    const cleanGps = sanitizeGps(payload.gps);
+    if (!cleanGps) {
+      return { valid: false, error: "Invalid gps coordinates." };
+    }
+    return {
+      valid: true,
+      data: {
+        type,
+        siteId,
+        visitorId,
+        pageviewId,
+        seq,
+        path,
+        title,
+        referrer,
+        resumed,
+        screenSize,
+        language,
+        timezone,
+        deviceModel: hints.deviceModel,
+        refinedOs: hints.os,
+        gps: cleanGps,
+      },
+    };
+  }
 
   return {
     valid: true,
@@ -222,19 +491,28 @@ export function validateCollectPayload(payload) {
       title,
       referrer,
       resumed,
+      screenSize,
+      language,
+      timezone,
+      deviceModel: hints.deviceModel,
+      refinedOs: hints.os,
+      gps: null,
     },
   };
 }
 
 /**
  * Processes a POST /api/collect request with origin checks, bot/DNT filtering,
- * cross-instance rate limiting, and atomic Postgres tracking RPCs.
+ * cross-instance rate limiting, transient ISP lookup, and atomic Postgres RPCs.
  */
 export async function handleCollectPost(
   request,
   {
     adminClient,
     isDev = process.env.NODE_ENV === "development",
+    lookupIsp,
+    fetchImpl = globalThis.fetch,
+    ipinfoToken = process.env.IPINFO_TOKEN,
   }
 ) {
   const corsHeaders = buildCorsHeaders(request.headers.get("origin"));
@@ -374,6 +652,10 @@ export async function handleCollectPost(
   if (event.type === "pageview") {
     const location = parseGeoLocation(request.headers);
     const uaInfo = parseUserAgent(userAgent);
+    const isp =
+      typeof lookupIsp === "function"
+        ? await lookupIsp(request.headers)
+        : await lookupIpIsp(request.headers, { fetchImpl, ipinfoToken });
 
     const { data, error } = await adminClient.rpc("record_pageview_event", {
       p_site_id: site.id,
@@ -384,8 +666,13 @@ export async function handleCollectPost(
       p_location: location,
       p_device: uaInfo.device,
       p_browser: uaInfo.browser,
-      p_os: uaInfo.os,
+      p_os: event.refinedOs || uaInfo.os,
       p_referrer: event.referrer,
+      p_device_model: event.deviceModel || uaInfo.deviceModel,
+      p_isp: isp,
+      p_screen_size: event.screenSize,
+      p_language: event.language,
+      p_timezone: event.timezone,
     });
 
     if (error) {
@@ -393,6 +680,35 @@ export async function handleCollectPost(
         status: 500,
         headers: corsHeaders,
         body: { error: "Could not record pageview." },
+      };
+    }
+
+    return {
+      status: 202,
+      headers: corsHeaders,
+      body: { ok: true, result: data },
+    };
+  }
+
+  if (event.type === "enrich") {
+    const { data, error } = await adminClient.rpc("record_visitor_enrichment", {
+      p_site_id: site.id,
+      p_visitor_key: event.visitorId,
+      p_device_model: event.deviceModel,
+      p_os: event.refinedOs,
+      p_gps_lat: event.gps ? event.gps.lat : null,
+      p_gps_lng: event.gps ? event.gps.lng : null,
+      p_gps_accuracy_m: event.gps ? event.gps.accuracy : null,
+      p_screen_size: event.screenSize,
+      p_language: event.language,
+      p_timezone: event.timezone,
+    });
+
+    if (error) {
+      return {
+        status: 500,
+        headers: corsHeaders,
+        body: { error: "Could not enrich visitor." },
       };
     }
 

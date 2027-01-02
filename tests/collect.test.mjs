@@ -10,7 +10,14 @@ import {
   formatIstDateTime,
   getIstDayKey,
 } from "../src/lib/analytics.js";
-import { handleCollectPost } from "../src/lib/collectHandler.js";
+import {
+  extractPublicClientIp,
+  formatIspOrg,
+  handleCollectPost,
+  lookupIpIsp,
+  parseUserAgent,
+  resolveDeviceHints,
+} from "../src/lib/collectHandler.js";
 
 /**
  * In-memory deterministic simulator of the Postgres 002 tracking RPCs
@@ -105,13 +112,27 @@ function createMockAdmin(initialSites = []) {
             visitor_key: args.p_visitor_key,
             location: args.p_location,
             device: args.p_device,
+            device_model: args.p_device_model || null,
             browser: args.p_browser,
             os: args.p_os,
+            isp: args.p_isp || null,
+            gps_lat: null,
+            gps_lng: null,
+            gps_accuracy_m: null,
+            screen_size: args.p_screen_size || null,
+            language: args.p_language || null,
+            timezone: args.p_timezone || null,
             referrer: args.p_referrer,
             first_seen_at: nowIso,
             last_seen_at: nowIso,
           };
           db.visitors.push(visitor);
+        } else {
+          visitor.device_model = args.p_device_model || visitor.device_model;
+          visitor.isp = args.p_isp || visitor.isp;
+          visitor.screen_size = args.p_screen_size || visitor.screen_size;
+          visitor.language = args.p_language || visitor.language;
+          visitor.timezone = args.p_timezone || visitor.timezone;
         }
 
         const latestVisit = db.visits
@@ -174,6 +195,42 @@ function createMockAdmin(initialSites = []) {
             visitor_id: visitor.id,
             visit_id: visit.id,
           },
+          error: null,
+        };
+      }
+
+      if (fnName === "record_visitor_enrichment") {
+        const visitor = db.visitors.find(
+          (v) =>
+            v.site_id === args.p_site_id &&
+            v.visitor_key === args.p_visitor_key
+        );
+        if (!visitor) {
+          return {
+            data: { enriched: false, reason: "missing_visitor" },
+            error: null,
+          };
+        }
+
+        if (args.p_device_model) visitor.device_model = args.p_device_model;
+        if (args.p_os) visitor.os = args.p_os;
+        if (
+          typeof args.p_gps_lat === "number" &&
+          typeof args.p_gps_lng === "number"
+        ) {
+          visitor.gps_lat = args.p_gps_lat;
+          visitor.gps_lng = args.p_gps_lng;
+          visitor.gps_accuracy_m =
+            typeof args.p_gps_accuracy_m === "number"
+              ? args.p_gps_accuracy_m
+              : null;
+        }
+        if (args.p_screen_size) visitor.screen_size = args.p_screen_size;
+        if (args.p_language) visitor.language = args.p_language;
+        if (args.p_timezone) visitor.timezone = args.p_timezone;
+
+        return {
+          data: { enriched: true, visitor_id: visitor.id },
           error: null,
         };
       }
@@ -878,4 +935,251 @@ test("analytics timestamps and traffic buckets represent IST (UTC+05:30)", () =>
   );
   const jan2Bucket = sevenDaySeries.find((b) => b.key === "2027-01-02");
   assert.equal(jan2Bucket?.count, 1);
+});
+
+test("enrichment captures Android model, OS details, ISP/Org lookup without storing IPs, and exact GPS bounds", async () => {
+  // 1. User-Agent & Chromium Client Hints parsing
+  const androidUa = parseUserAgent(
+    "Mozilla/5.0 (Linux; Android 13; SM-G991B Build/TP1A.220624.014) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+  );
+  assert.equal(androidUa.device, "Mobile");
+  assert.equal(androidUa.os, "Android 13");
+  assert.equal(androidUa.deviceModel, "SM-G991B");
+
+  const redactedUa = parseUserAgent(
+    "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/124.0.0.0 Mobile Safari/537.36"
+  );
+  assert.equal(redactedUa.deviceModel, null);
+
+  const iosUa = parseUserAgent(
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Version/17.4 Mobile/15E148 Safari/604.1"
+  );
+  assert.equal(iosUa.device, "Mobile");
+  assert.equal(iosUa.os, "iOS 17.4");
+  assert.equal(iosUa.deviceModel, "iPhone");
+
+  assert.deepEqual(
+    resolveDeviceHints({
+      deviceModel: "Pixel 8",
+      platform: "Android",
+      platformVersion: "14.0.0",
+      architecture: "",
+    }),
+    { deviceModel: "Pixel 8", os: "Android 14" }
+  );
+
+  assert.deepEqual(
+    resolveDeviceHints({
+      deviceModel: "",
+      platform: "Windows",
+      platformVersion: "15.0.0",
+      architecture: "x86",
+    }),
+    { deviceModel: null, os: "Windows 11" }
+  );
+
+  assert.deepEqual(
+    resolveDeviceHints({
+      deviceModel: "",
+      platform: "macOS",
+      platformVersion: "14.4.1",
+      architecture: "arm",
+    }),
+    { deviceModel: null, os: "macOS 14 (Apple Silicon)" }
+  );
+
+  // 2. Transient IP -> ISP/Org resolution (private IPs ignored cleanly)
+  assert.equal(
+    extractPublicClientIp(new Headers({ "x-forwarded-for": "127.0.0.1, 192.168.1.5" })),
+    null
+  );
+  assert.equal(
+    extractPublicClientIp(new Headers({ "x-forwarded-for": "49.36.128.4, 10.0.0.1" })),
+    "49.36.128.4"
+  );
+  assert.equal(
+    formatIspOrg("AS55836 Reliance Jio Infocomm Limited"),
+    "Reliance Jio Infocomm Limited (AS55836)"
+  );
+
+  let lookedUpUrl = "";
+  const jioIsp = await lookupIpIsp(
+    new Headers({ "x-forwarded-for": "49.36.128.4" }),
+    {
+      fetchImpl: async (url) => {
+        lookedUpUrl = url;
+        return {
+          ok: true,
+          json: async () => ({ org: "AS24560 Bharti Airtel Ltd." }),
+        };
+      },
+      ipinfoToken: "test-token",
+    }
+  );
+  assert.ok(lookedUpUrl.includes("49.36.128.4"));
+  assert.ok(lookedUpUrl.includes("token=test-token"));
+  assert.equal(jioIsp, "Bharti Airtel Ltd. (AS24560)");
+
+  // 3. Collect handler pageview + enrich + invalid GPS rejection
+  const { db, adminClient } = createMockAdmin([
+    { id: SITE_A, domain: "app.example.com" },
+  ]);
+  const pvReq = makeCollectRequest(
+    {
+      type: "pageview",
+      siteId: SITE_A,
+      visitorId: "vis_enrich_1",
+      pageviewId: "pv_enrich_1",
+      seq: 0,
+      path: "/home",
+      screen: "393x852",
+      language: "en-IN",
+      timezone: "Asia/Kolkata",
+    },
+    {
+      origin: "https://app.example.com",
+      extraHeaders: { "x-forwarded-for": "49.36.128.5" },
+    }
+  );
+  const pvRes = await handleCollectPost(pvReq, {
+    adminClient,
+    lookupIsp: async () => "Reliance Jio Infocomm Limited (AS55836)",
+  });
+  assert.equal(pvRes.status, 202);
+
+  const badGpsRes = await handleCollectPost(
+    makeCollectRequest(
+      {
+        type: "enrich",
+        siteId: SITE_A,
+        visitorId: "vis_enrich_1",
+        pageviewId: "pv_enrich_1",
+        path: "/home",
+        gps: { lat: 120.5, lng: 72.8, accuracy: 15 },
+      },
+      { origin: "https://app.example.com" }
+    ),
+    { adminClient }
+  );
+  assert.equal(badGpsRes.status, 400);
+
+  const goodEnrichRes = await handleCollectPost(
+    makeCollectRequest(
+      {
+        type: "enrich",
+        siteId: SITE_A,
+        visitorId: "vis_enrich_1",
+        pageviewId: "pv_enrich_1",
+        path: "/home",
+        deviceModel: "Pixel 8",
+        platform: "Android",
+        platformVersion: "14.0.0",
+        gps: { lat: 19.07609, lng: 72.877426, accuracy: 18 },
+      },
+      { origin: "https://app.example.com" }
+    ),
+    { adminClient }
+  );
+  assert.equal(goodEnrichRes.status, 202);
+
+  const stored = db.visitors.find((v) => v.visitor_key === "vis_enrich_1");
+  assert.equal(stored.isp, "Reliance Jio Infocomm Limited (AS55836)");
+  assert.equal(stored.device_model, "Pixel 8");
+  assert.equal(stored.os, "Android 14");
+  assert.equal(stored.screen_size, "393x852");
+  assert.equal(stored.language, "en-IN");
+  assert.equal(stored.timezone, "Asia/Kolkata");
+  assert.equal(stored.gps_lat, 19.07609);
+  assert.equal(stored.gps_lng, 72.877426);
+  assert.equal(stored.gps_accuracy_m, 18);
+});
+
+test("public/t4l.js collects screen/language/timezone and sends async deviceModel + GPS enrich events", async () => {
+  const scriptSource = fs.readFileSync(
+    path.join(process.cwd(), "public/t4l.js"),
+    "utf8"
+  );
+  const sentFetches = [];
+  const doc = {
+    visibilityState: "visible",
+    title: "Enrich Test",
+    referrer: "",
+    currentScript: {
+      src: "https://analytics.trace4light.test/t4l.js",
+      getAttribute: (n) => (n === "data-site" ? SITE_A : null),
+    },
+    addEventListener() {},
+  };
+  const win = {
+    location: {
+      hostname: "app.example.com",
+      href: "https://app.example.com/",
+      pathname: "/",
+      search: "",
+      hash: "",
+    },
+    screen: { width: 412, height: 915 },
+    localStorage: { getItem: () => null, setItem() {} },
+    addEventListener() {},
+  };
+  const nav = {
+    language: "en-IN",
+    userAgentData: {
+      getHighEntropyValues: async () => ({
+        model: "SM-S918B",
+        platform: "Android",
+        platformVersion: "14.0.0",
+        architecture: "",
+      }),
+    },
+    geolocation: {
+      getCurrentPosition(success) {
+        success({
+          coords: { latitude: 28.613939, longitude: 77.209021, accuracy: 22.4 },
+        });
+      },
+    },
+    sendBeacon: () => true,
+  };
+
+  const context = vm.createContext({
+    window: win,
+    document: doc,
+    navigator: nav,
+    URL,
+    Intl,
+    Blob: class {
+      constructor(p) {
+        this.text = p.join("");
+      }
+    },
+    crypto: globalThis.crypto,
+    fetch(_url, opts) {
+      sentFetches.push(JSON.parse(opts.body));
+      return Promise.resolve({ ok: true });
+    },
+    setInterval: () => 1,
+    clearInterval() {},
+  });
+  win.window = win;
+
+  vm.runInContext(scriptSource, context);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.equal(sentFetches[0].type, "pageview");
+  assert.equal(sentFetches[0].screen, "412x915");
+  assert.equal(sentFetches[0].language, "en-IN");
+  assert.ok(sentFetches[0].timezone.length > 0);
+
+  const gpsEvent = sentFetches.find((e) => e.type === "enrich" && e.gps);
+  assert.ok(gpsEvent);
+  assert.equal(gpsEvent.gps.lat, 28.613939);
+  assert.equal(gpsEvent.gps.lng, 77.209021);
+  assert.equal(gpsEvent.gps.accuracy, 22);
+
+  const modelEvent = sentFetches.find((e) => e.type === "enrich" && e.deviceModel);
+  assert.ok(modelEvent);
+  assert.equal(modelEvent.deviceModel, "SM-S918B");
+  assert.equal(modelEvent.platform, "Android");
+  assert.equal(modelEvent.platformVersion, "14.0.0");
 });

@@ -217,7 +217,7 @@ export async function fetchVisitorsData(supabase, rawSiteId) {
   let visitorsQuery = supabase
     .from("visitors")
     .select(
-      "id, site_id, visitor_key, location, device, browser, os, referrer, first_seen_at, last_seen_at"
+      "id, site_id, visitor_key, location, device, device_model, browser, os, isp, gps_lat, gps_lng, gps_accuracy_m, screen_size, language, timezone, referrer, first_seen_at, last_seen_at"
     )
     .order("last_seen_at", { ascending: false })
     .limit(100);
@@ -327,8 +327,17 @@ export async function fetchVisitorsData(supabase, rawSiteId) {
       siteDomain: site ? site.domain : "Unknown",
       location: row.location || "Unknown",
       device: row.device || "Unknown",
+      deviceModel: row.device_model || "Unknown",
       browser: row.browser || "Unknown",
       os: row.os || "Unknown",
+      isp: row.isp || "Unknown",
+      gpsLat: typeof row.gps_lat === "number" ? row.gps_lat : null,
+      gpsLng: typeof row.gps_lng === "number" ? row.gps_lng : null,
+      gpsAccuracyM:
+        typeof row.gps_accuracy_m === "number" ? row.gps_accuracy_m : null,
+      screenSize: row.screen_size || "Unknown",
+      language: row.language || "Unknown",
+      timezone: row.timezone || "Unknown",
       referrer: row.referrer || "Unknown",
       firstSeen: row.first_seen_at,
       lastSeen: row.last_seen_at,

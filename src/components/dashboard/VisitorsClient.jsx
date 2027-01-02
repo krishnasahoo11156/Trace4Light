@@ -44,6 +44,23 @@ function VisitorDrawerBody({ visitor, onClose }) {
     });
   }
 
+  const hasGps =
+    typeof visitor.gpsLat === "number" && typeof visitor.gpsLng === "number";
+  const gpsCoordsText = hasGps
+    ? `${visitor.gpsLat.toFixed(5)}, ${visitor.gpsLng.toFixed(5)}${
+        typeof visitor.gpsAccuracyM === "number"
+          ? ` (±${visitor.gpsAccuracyM}m)`
+          : ""
+      }`
+    : "Unknown";
+  const gpsMapUrl = hasGps
+    ? `https://www.openstreetmap.org/?mlat=${encodeURIComponent(
+        visitor.gpsLat
+      )}&mlon=${encodeURIComponent(visitor.gpsLng)}#map=16/${encodeURIComponent(
+        visitor.gpsLat
+      )}/${encodeURIComponent(visitor.gpsLng)}`
+    : null;
+
   const metadataRows = [
     { label: "First seen", value: formatIstDateTime(visitor.firstSeen) },
     {
@@ -51,9 +68,15 @@ function VisitorDrawerBody({ visitor, onClose }) {
       value: `${formatIstDateTime(visitor.lastSeen)} (${formatRelativeTime(visitor.lastSeen)})`,
     },
     { label: "Location", value: visitor.location },
+    { label: "Exact GPS", value: gpsCoordsText, href: gpsMapUrl },
+    { label: "ISP / Org", value: visitor.isp },
     { label: "Device", value: visitor.device },
-    { label: "Browser", value: visitor.browser },
+    { label: "Hardware model", value: visitor.deviceModel },
     { label: "OS", value: visitor.os },
+    { label: "Browser", value: visitor.browser },
+    { label: "Screen", value: visitor.screenSize },
+    { label: "Language", value: visitor.language },
+    { label: "Timezone", value: visitor.timezone },
     { label: "Referrer", value: visitor.referrer },
   ];
 
@@ -85,7 +108,21 @@ function VisitorDrawerBody({ visitor, onClose }) {
             >
               <dt className="text-[14px] text-stone">{row.label}</dt>
               <dd className="text-right text-[14px] font-medium text-ink">
-                {row.value}
+                {row.href ? (
+                  <span className="inline-flex flex-wrap items-center justify-end gap-[8px]">
+                    <span>{row.value}</span>
+                    <a
+                      href={row.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-deep-terracotta underline underline-offset-4 hover:text-terracotta-hover"
+                    >
+                      Open map
+                    </a>
+                  </span>
+                ) : (
+                  row.value
+                )}
               </dd>
             </div>
           ))}
@@ -299,9 +336,14 @@ export default function VisitorsClient({
       visitor.visitorKey,
       visitor.id,
       visitor.location,
+      visitor.isp,
       visitor.device,
+      visitor.deviceModel,
       visitor.browser,
       visitor.os,
+      visitor.screenSize,
+      visitor.language,
+      visitor.timezone,
       visitor.referrer,
       visitor.siteName,
       visitor.siteDomain,
@@ -566,7 +608,12 @@ export default function VisitorsClient({
                           </div>
                           <div className="flex flex-col">
                             <dt className="text-stone md:sr-only">Device</dt>
-                            <dd className="text-ink">{visitor.device}</dd>
+                            <dd className="text-ink">
+                              {visitor.deviceModel &&
+                              visitor.deviceModel !== "Unknown"
+                                ? `${visitor.device} · ${visitor.deviceModel}`
+                                : visitor.device}
+                            </dd>
                           </div>
                           <div className="flex flex-col">
                             <dt className="text-stone md:sr-only">Visits</dt>
