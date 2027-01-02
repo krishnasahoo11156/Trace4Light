@@ -29,8 +29,8 @@ export default async function LoginPage({ searchParams }) {
 
   return (
     <div className="min-h-dvh bg-cream">
-      <div className="t4l-page-shell mx-auto flex min-h-dvh w-full max-w-[1080px] flex-col justify-between">
-        <header className="flex items-center justify-between gap-[16px] border-b border-sand pb-[20px]">
+      <div className="t4l-page-shell mx-auto flex min-h-dvh w-full max-w-[1080px] flex-col justify-between lg:pt-[28px] lg:pb-[24px]">
+        <header className="flex items-center justify-between gap-[16px] border-b border-sand pb-[16px]">
           <Logo href="/" size="md" />
           <Link
             href="/"
@@ -40,8 +40,8 @@ export default async function LoginPage({ searchParams }) {
           </Link>
         </header>
 
-        <main className="my-auto grid grid-cols-1 items-center gap-[32px] py-[clamp(24px,4vw,44px)] lg:grid-cols-[1.08fr_440px] lg:gap-[64px]">
-          <section className="flex flex-col gap-[16px]">
+        <main className="my-auto grid grid-cols-1 items-start gap-[28px] py-[clamp(20px,3vw,32px)] lg:grid-cols-[1.08fr_440px] lg:items-stretch lg:gap-[64px]">
+          <section className="flex flex-col justify-between gap-[20px] lg:pt-[8px]">
             <div
               style={{ "--t4l-delay": "60ms" }}
               className="t4l-rise-in flex flex-col gap-[10px]"
@@ -57,7 +57,7 @@ export default async function LoginPage({ searchParams }) {
 
             <div
               style={{ "--t4l-delay": "140ms" }}
-              className="t4l-rise-in hidden pt-[12px] lg:block"
+              className="t4l-rise-in my-auto hidden pt-[12px] lg:block"
             >
               <LoginAmbientStage />
             </div>
@@ -71,7 +71,7 @@ export default async function LoginPage({ searchParams }) {
           </section>
         </main>
 
-        <footer className="border-t border-sand pt-[20px] text-[14px] text-stone">
+        <footer className="border-t border-sand pt-[16px] text-[14px] text-stone">
           Trace4Light · Google, GitHub &amp; email sign-in
         </footer>
       </div>

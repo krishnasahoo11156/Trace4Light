@@ -381,12 +381,12 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
         </span>
       }
     >
-      <div className="flex flex-col gap-[18px]">
+      <div className="flex flex-col gap-[16px]">
         <form
           method="post"
           onSubmit={handleSubmit}
           noValidate
-          className="flex flex-col gap-[16px]"
+          className="flex flex-col gap-[14px]"
         >
           <Input
             ref={emailRef}
@@ -444,9 +444,9 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
           />
 
           {/* Fixed-height slot so toggling Sign in <-> Create account never changes card height */}
-          <div className="flex min-h-[108px] flex-col justify-between">
+          <div className="flex min-h-[100px] flex-col justify-between">
             {isSignUp ? (
-              <div className="t4l-fade-180 flex flex-col gap-[12px]">
+              <div className="t4l-fade-180 flex flex-col gap-[10px]">
                 <p className="text-[14px] leading-[1.4] text-stone">
                   Minimum {MIN_PASSWORD_LENGTH} characters required.
                 </p>
@@ -588,7 +588,7 @@ export default function LoginForm({ initialError = "", nextPath = "/dashboard" }
           </Button>
         </div>
 
-        <div className="flex flex-wrap items-center justify-center gap-[6px] border-t border-sand pt-[12px] text-[14px] text-stone">
+        <div className="flex flex-wrap items-center justify-center gap-[6px] border-t border-sand pt-[10px] text-[14px] text-stone">
           <span>
             {isSignUp ? "Already have an account?" : "New to Trace4Light?"}
           </span>
